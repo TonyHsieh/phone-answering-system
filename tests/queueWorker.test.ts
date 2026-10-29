@@ -1,0 +1,82 @@
+import { describe, it, expect } from 'vitest';
+import { QueueWorker } from '../src/workers/queueWorker.js';
+import { MockQueueService } from '../src/adapters/mock/MockQueueService.js';
+import {
+  MockNotificationService,
+  MockStorageService,
+  MockSchedulingService
+} from '../src/adapters/mock/MockServices.js';
+import { MockRepository } from '../src/adapters/mock/MockRepository.js';
+
+describe('QueueWorker', () => {
+  it('processes dispatch_owner_quote_alert task by sending SMS and Email with magic review link', async () => {
+    const queue = new MockQueueService();
+    const notifications = new MockNotificationService();
+    const storage = new MockStorageService();
+    const scheduling = new MockSchedulingService();
+    const repo = new MockRepository();
+
+    const worker = new QueueWorker({
+      queue,
+      notifications,
+      storage,
+      scheduling,
+      repo,
+      publicDomain: 'portal.apexservices.com'
+    });
+
+    await queue.enqueue('dispatch_owner_quote_alert', {
+      quoteId: 'quote-123',
+      magicToken: 'tok_abc123',
+      totalQuotedPrice: 450.0
+    });
+
+    const processed = await worker.runBatch(10);
+    expect(processed).toBe(1);
+
+    // Verify SMS sent
+    expect(notifications.sentSMS).toHaveLength(1);
+    expect(notifications.sentSMS[0].message).toContain('https://portal.apexservices.com/quotes/review?token=tok_abc123');
+
+    // Verify Email sent
+    expect(notifications.sentEmails).toHaveLength(1);
+    expect(notifications.sentEmails[0].htmlContent).toContain('href="https://portal.apexservices.com/quotes/review?token=tok_abc123"');
+  });
+
+  it('retries failing tasks and transitions to failed status after max attempts', async () => {
+    const queue = new MockQueueService();
+    const notifications = new MockNotificationService();
+    const storage = new MockStorageService();
+    const scheduling = new MockSchedulingService();
+    const repo = new MockRepository();
+
+    // Mock failure in notifications
+    notifications.sendSMS = async () => {
+      throw new Error('Twilio API Network Split');
+    };
+
+    const worker = new QueueWorker({
+      queue,
+      notifications,
+      storage,
+      scheduling,
+      repo
+    });
+
+    const taskId = await queue.enqueue('dispatch_owner_quote_alert', {
+      quoteId: 'quote-fail',
+      magicToken: 'tok_fail'
+    }, 2); // Max 2 attempts
+
+    // Attempt 1: fails, stays pending
+    await worker.runBatch();
+    expect(queue.tasks[0].attempts).toBe(1);
+    expect(queue.tasks[0].status).toBe('pending');
+    expect(queue.tasks[0].lastError).toContain('Twilio API Network Split');
+
+    // Attempt 2: fails, transitions to 'failed' (Dead Letter Queue)
+    await worker.runBatch();
+    expect(queue.tasks[0].attempts).toBe(2);
+    expect(queue.tasks[0].status).toBe('failed');
+  });
+});

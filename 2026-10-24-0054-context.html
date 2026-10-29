@@ -1,0 +1,466 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Session Context & Resumption Blueprint | Automated Voice Telephony Gateway</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --bg: #0b0f19;
+      --surface: #111827;
+      --surface-card: #1e293b;
+      --surface-elevated: #334155;
+      --border: #1e293b;
+      --border-light: #334155;
+      --text: #f1f5f9;
+      --text-muted: #94a3b8;
+      --primary: #38bdf8;
+      --success: #34d399;
+      --warning: #fbbf24;
+      --danger: #f87171;
+      --indigo: #818cf8;
+      --purple: #c084fc;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.6;
+      padding: 2.5rem 5%;
+    }
+
+    code, pre { font-family: 'JetBrains Mono', monospace; font-size: 0.9em; }
+
+    .header {
+      border-bottom: 1px solid var(--border-light);
+      padding-bottom: 2rem;
+      margin-bottom: 2.5rem;
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      flex-wrap: wrap;
+      gap: 1.5rem;
+    }
+
+    .title-group h1 {
+      font-size: 1.9rem;
+      font-weight: 800;
+      color: #fff;
+      display: flex;
+      align-items: center;
+      gap: 0.75rem;
+      letter-spacing: -0.02em;
+    }
+
+    .title-group p {
+      color: var(--text-muted);
+      margin-top: 0.5rem;
+      font-size: 0.98rem;
+    }
+
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      padding: 0.35rem 0.85rem;
+      border-radius: 9999px;
+      font-size: 0.8rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+    }
+
+    .badge-success { background: rgba(52, 211, 153, 0.15); color: var(--success); border: 1px solid rgba(52, 211, 153, 0.4); }
+    .badge-primary { background: rgba(56, 189, 248, 0.15); color: var(--primary); border: 1px solid rgba(56, 189, 248, 0.4); }
+    .badge-warning { background: rgba(251, 191, 36, 0.15); color: var(--warning); border: 1px solid rgba(251, 191, 36, 0.4); }
+
+    .section-title {
+      font-size: 1.25rem;
+      font-weight: 700;
+      color: #fff;
+      margin: 2.5rem 0 1.25rem 0;
+      display: flex;
+      align-items: center;
+      gap: 0.6rem;
+      border-left: 4px solid var(--primary);
+      padding-left: 0.75rem;
+    }
+
+    .grid-3 {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+      gap: 1.5rem;
+      margin-bottom: 2rem;
+    }
+
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border-light);
+      border-radius: 12px;
+      padding: 1.5rem;
+      box-shadow: 0 4px 12px rgba(0, 0, 0, 0.2);
+    }
+
+    .card h3 {
+      font-size: 1rem;
+      font-weight: 700;
+      color: var(--primary);
+      margin-bottom: 1rem;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    .meta-list { list-style: none; }
+    .meta-list li {
+      display: flex;
+      justify-content: space-between;
+      padding: 0.5rem 0;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.05);
+      font-size: 0.88rem;
+    }
+    .meta-list li:last-child { border-bottom: none; }
+    .meta-label { color: var(--text-muted); }
+    .meta-val { font-weight: 600; color: #fff; }
+
+    /* Tables */
+    .table-container {
+      overflow-x: auto;
+      background: var(--surface);
+      border: 1px solid var(--border-light);
+      border-radius: 12px;
+      margin-bottom: 2rem;
+    }
+
+    table { width: 100%; border-collapse: collapse; text-align: left; font-size: 0.9rem; }
+    th {
+      background: #0f172a;
+      padding: 0.9rem 1.2rem;
+      font-weight: 700;
+      color: var(--primary);
+      border-bottom: 1px solid var(--border-light);
+    }
+    td {
+      padding: 0.9rem 1.2rem;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.05);
+      color: var(--text);
+    }
+    tr:last-child td { border-bottom: none; }
+    tr:hover td { background: rgba(255, 255, 255, 0.02); }
+
+    /* Alert Boxes */
+    .alert {
+      background: var(--surface);
+      border-left: 4px solid var(--primary);
+      border-radius: 0 10px 10px 0;
+      padding: 1.25rem 1.5rem;
+      margin-bottom: 1.25rem;
+      border-top: 1px solid var(--border-light);
+      border-right: 1px solid var(--border-light);
+      border-bottom: 1px solid var(--border-light);
+    }
+    .alert-success { border-left-color: var(--success); }
+    .alert-warning { border-left-color: var(--warning); }
+    .alert h4 { font-size: 0.95rem; font-weight: 700; margin-bottom: 0.4rem; color: #fff; }
+    .alert p { font-size: 0.88rem; color: var(--text-muted); margin-bottom: 0.4rem; }
+
+    /* Checklist / Resumption Cards */
+    .step-card {
+      background: var(--surface);
+      border: 1px solid var(--border-light);
+      border-radius: 10px;
+      padding: 1.25rem 1.5rem;
+      margin-bottom: 1rem;
+      display: flex;
+      gap: 1.25rem;
+      align-items: flex-start;
+    }
+    .step-num {
+      background: var(--surface-card);
+      border: 1px solid var(--border-light);
+      color: var(--primary);
+      font-weight: 800;
+      font-size: 1.1rem;
+      width: 36px;
+      height: 36px;
+      border-radius: 8px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+    }
+    .step-content { flex: 1; }
+    .step-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.4rem; }
+    .step-title { font-weight: 700; font-size: 0.98rem; color: #fff; }
+    .cmd-box {
+      background: #030712;
+      border: 1px solid var(--border-light);
+      border-radius: 6px;
+      padding: 0.75rem 1rem;
+      margin-top: 0.6rem;
+      font-size: 0.85rem;
+      color: var(--primary);
+      overflow-x: auto;
+    }
+
+    footer {
+      border-top: 1px solid var(--border-light);
+      padding-top: 1.5rem;
+      margin-top: 3.5rem;
+      display: flex;
+      justify-content: space-between;
+      color: var(--text-muted);
+      font-size: 0.82rem;
+    }
+  </style>
+</head>
+<body>
+
+  <!-- SECTION 1: HEADER & STATUS BADGE -->
+  <div class="header">
+    <div class="title-group">
+      <h1>
+        <span>🤖</span>
+        <span>Voice Gateway Session Context & Resumption Report</span>
+      </h1>
+      <p>Automated Voice Telephony, Two-Tier Quoting & Unified Operations Desk</p>
+    </div>
+    <div style="text-align: right;">
+      <span class="badge badge-success">● ALL SYSTEMS OPERATIONAL (38/38 TESTS PASSING)</span>
+      <div style="color: var(--text-muted); font-size: 0.82rem; margin-top: 0.4rem;">
+        Captured: 2026-10-24 00:54 (US/Pacific)
+      </div>
+    </div>
+  </div>
+
+  <!-- SECTION 2: SYSTEM OVERVIEW & METRICS GRID -->
+  <div class="grid-3">
+    <div class="card">
+      <h3>
+        <span>Host & Runtime</span>
+        <span class="badge badge-primary">WSL2 Linux</span>
+      </h3>
+      <ul class="meta-list">
+        <li><span class="meta-label">User / Host:</span><span class="meta-val">tonyh @ sandbox</span></li>
+        <li><span class="meta-label">OS Kernel:</span><span class="meta-val">Ubuntu 24.04 (5.15.167 WSL2)</span></li>
+        <li><span class="meta-label">Node Engine:</span><span class="meta-val">Node.js v22.13.0 / tsx</span></li>
+        <li><span class="meta-label">Workspace Path:</span><span class="meta-val">.../phone-answering-system</span></li>
+      </ul>
+    </div>
+
+    <div class="card">
+      <h3>
+        <span>Live Cloud Providers</span>
+        <span class="badge badge-success">Active Live Mode</span>
+      </h3>
+      <ul class="meta-list">
+        <li><span class="meta-label">Telephony Carrier:</span><span class="meta-val">Twilio (+19252906881)</span></li>
+        <li><span class="meta-label">Speech-to-Text:</span><span class="meta-val">Deepgram Nova-3 (8kHz mulaw)</span></li>
+        <li><span class="meta-label">Text-to-Speech:</span><span class="meta-val">Cartesia Sonic-3 (8kHz raw)</span></li>
+        <li><span class="meta-label">Intelligence LLM:</span><span class="meta-val">Claude 3.5 Haiku (Streaming)</span></li>
+      </ul>
+    </div>
+
+    <div class="card">
+      <h3>
+        <span>Core Metrics</span>
+        <span class="badge badge-primary">Calibrated</span>
+      </h3>
+      <ul class="meta-list">
+        <li><span class="meta-label">Turn Latency:</span><span class="meta-val">850ms base / 450ms fast</span></li>
+        <li><span class="meta-label">Test Suite:</span><span class="meta-val">15 Files / 38 Tests Passing</span></li>
+        <li><span class="meta-label">Database:</span><span class="meta-val">PostgreSQL (:5432/voice_gateway)</span></li>
+        <li><span class="meta-label">Quote Margin:</span><span class="meta-val">Labor $95/hr + 1.05x Risk</span></li>
+      </ul>
+    </div>
+  </div>
+
+  <!-- SECTION 3: SOLVED INCIDENTS & ROOT CAUSE AUDIT -->
+  <div class="section-title">Critical Technical Hurdles Diagnosed & Permanently Resolved</div>
+
+  <div class="alert alert-success">
+    <h4>1. False Barge-In Self-Interruption ("Perfe---" &rarr; Pause &rarr; "Got it...")</h4>
+    <p><strong>Root Cause:</strong> During live calls on speakerphone, Deepgram heard the phone speaker say the AI's first word ("Perfect!"), and also received trailing finalization packets from the user's previous sentence within 300ms of AI speech. Because <code>isAiSpeaking</code> was true, any incoming packet fired <code>triggerBargeIn()</code>, causing the AI to interrupt itself and restart.</p>
+    <p><strong>Permanent Fix:</strong> Implemented a <strong>Three-Tier False-Barge-In Shield</strong> in <code>src/core/voicePipeline.ts</code>: 1) 350ms in-flight grace window ignoring delayed packets from prior turn, 2) Acoustic self-echo gate dropping microphone reflections of assistant speech, 3) Noise threshold ignoring single-character pops.</p>
+  </div>
+
+  <div class="alert alert-success">
+    <h4>2. Farewell Audio Cutoff (Premature Telephony Disconnect)</h4>
+    <p><strong>Root Cause:</strong> Cartesia TTS synthesizes 8000Hz mulaw audio 3–5x faster than real time (5.5s of speech sent in ~1.2s). A static 1.8s timer fired while Twilio was still playing second 3.5 of the audio stream, cutting off the last sentence.</p>
+    <p><strong>Permanent Fix:</strong> Linked hangup to <strong>physical audio byte duration</strong> in <code>src/core/voicePipeline.ts</code>. In 8kHz mulaw, 1 second = 8,000 bytes. The pipeline computes remaining playback time (<code>farewellAudioBytes / 8000 - transitTime</code>) and adds a 2.2-second post-speech courtesy pause before issuing Twilio disconnect.</p>
+  </div>
+
+  <div class="alert alert-success">
+    <h4>3. Automated Post-Call Quoting & Dynamic Customer SMS Dispatch</h4>
+    <p><strong>Root Cause:</strong> Telephone calls were saved to <code>call_audits</code>, but the post-call extractor was not wired to parse transcripts into two-tier quotes. Furthermore, SMS failed with HTTP 400 because <code>TWILIO_PHONE_NUMBER=9252906881</code> in <code>.env</code> lacked the <code>+1</code> prefix and recipient numbers weren't normalized to E.164.</p>
+    <p><strong>Permanent Fix:</strong> Added <code>extractAndEnqueueQuote()</code> to <code>handleCallEnd()</code> (extracting Tony Hsieh, (415) 310-1012, 94582, and mowing/hedges into a quote). Added automatic <code>formatE164()</code> to <code>ProductionNotificationService</code>. Verified live SMS delivery to <code>510-397-8886</code> with Twilio status 201.</p>
+  </div>
+
+  <div class="alert alert-success">
+    <h4>4. Spelled Last Name Disambiguation ("Shea, h s i e h")</h4>
+    <p><strong>Root Cause:</strong> AI asked for a phone number and caller spelled their last name; Claude asked if the phone number was spelled with letters.</p>
+    <p><strong>Permanent Fix:</strong> Added explicit rule to <code>src/config/voiceRules.ts</code>: letters are recognized as clarifying a name; the AI warmly acknowledges the full name (Tony Hsieh) and re-prompts for phone digits.</p>
+  </div>
+
+  <!-- SECTION 4: FEATURE STATUS & ENDPOINTS MATRIX -->
+  <div class="section-title">Active Service Endpoints & Interfaces Matrix</div>
+
+  <div class="table-container">
+    <table>
+      <thead>
+        <tr>
+          <th>Interface / Endpoint</th>
+          <th>Protocol / Port</th>
+          <th>Audience</th>
+          <th>Auth & Security</th>
+          <th>Operational Status</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td><strong>PSTN Phone Line</strong>: <code>(925) 290-6881</code></td>
+          <td>PSTN &rarr; Twilio Ingress</td>
+          <td>Callers / Homeowners</td>
+          <td>Carrier E.164 / Rate Limit</td>
+          <td><span class="badge badge-success">LIVE & ANSWERING</span></td>
+        </tr>
+        <tr>
+          <td><strong>Voice Stream Bridge</strong>: <code>/voice/stream</code></td>
+          <td>Fastify WebSocket</td>
+          <td>Twilio Media Streams</td>
+          <td>Twilio Stream SID Handshake</td>
+          <td><span class="badge badge-success">ACTIVE (850MS)</span></td>
+        </tr>
+        <tr>
+          <td><strong>Owner Magic Review</strong>: <code>/quotes/review</code></td>
+          <td>HTTP GET / POST</td>
+          <td>Business Owner</td>
+          <td>256-bit Token (48h TTL)</td>
+          <td><span class="badge badge-success">ONE-CLICK APPROVE</span></td>
+        </tr>
+        <tr>
+          <td><strong>In-Office Operations Desk</strong>: <code>/office</code></td>
+          <td>Server-Rendered HTML</td>
+          <td>Front-Desk / Dispatch</td>
+          <td>Internal Office Network</td>
+          <td><span class="badge badge-success">CALL FEED & CRM</span></td>
+        </tr>
+        <tr>
+          <td><strong>Admin Telemetry Desk</strong>: <code>/admin</code></td>
+          <td>Server-Rendered HTML</td>
+          <td>Platform Engineers</td>
+          <td>Admin Control Plane</td>
+          <td><span class="badge badge-success">DIAGNOSTICS & DLQ</span></td>
+        </tr>
+        <tr>
+          <td><strong>Voice AI Playground</strong>: <code>/office/simulator</code></td>
+          <td>HTTP / WebSocket</td>
+          <td>Prompt Engineers & QA</td>
+          <td>Internal Studio</td>
+          <td><span class="badge badge-success">INSTANT AUDIO PREVIEW</span></td>
+        </tr>
+        <tr>
+          <td><strong>Public Tunnel Ingress</strong></td>
+          <td>Cloudflare Quick Tunnel</td>
+          <td>Twilio Webhook Target</td>
+          <td>Dynamic Host Forwarding</td>
+          <td><span class="badge badge-primary">ONLINE</span></td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
+
+  <!-- SECTION 5: PRIORITIZED RESUMPTION CHECKLIST -->
+  <div class="section-title">Prioritized Resumption Checklist for Tomorrow</div>
+
+  <div class="step-card">
+    <div class="step-num">1</div>
+    <div class="step-content">
+      <div class="step-header">
+        <span class="step-title">Start Local Environment & Tunnel (High Priority)</span>
+        <span class="badge badge-primary">FIRST ACTION</span>
+      </div>
+      <p style="color: var(--text-muted); font-size: 0.88rem;">Start the local background database, server, and launch the tunnel for Twilio:</p>
+      <div class="cmd-box">devenv up<br># In a separate terminal:<br>./scripts/tunnel.sh</div>
+    </div>
+  </div>
+
+  <div class="step-card">
+    <div class="step-num">2</div>
+    <div class="step-content">
+      <div class="step-header">
+        <span class="step-title">Place Test Telephony Call to (925) 290-6881 (High Priority)</span>
+        <span class="badge badge-success">VERIFICATION</span>
+      </div>
+      <p style="color: var(--text-muted); font-size: 0.88rem;">Call in from your mobile phone. Verify: 1) Crisp 850ms turn response without lag, 2) Zero "Perfe---" self-interruptions, 3) Complete farewell sentence with no cutoff, 4) Auto-hangup.</p>
+    </div>
+  </div>
+
+  <div class="step-card">
+    <div class="step-num">3</div>
+    <div class="step-content">
+      <div class="step-header">
+        <span class="step-title">Verify SMS Delivery to Both Owner and Customer (Medium Priority)</span>
+        <span class="badge badge-primary">E2E TEST</span>
+      </div>
+      <p style="color: var(--text-muted); font-size: 0.88rem;">After hanging up, verify that the owner SMS alert arrives with the magic link, tap the link to adjust/approve, and verify the customer SMS arrives instantly.</p>
+      <div class="cmd-box"># To run API sanity check anytime:<br>npm run check<br># To run the full unit test suite:<br>npm test</div>
+    </div>
+  </div>
+
+  <!-- SECTION 6: FILE & ARTIFACT AUDIT -->
+  <div class="section-title">Session File Audit & Architectural Artifacts</div>
+
+  <div class="table-container">
+    <table>
+      <thead>
+        <tr>
+          <th>File Path</th>
+          <th>Key Responsibility & Recent Changes</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td><code>README.md</code></td>
+          <td>Full production documentation with Mermaid architecture flowcharts, chronological dependencies, and audience matrix.</td>
+        </tr>
+        <tr>
+          <td><code>src/config/voiceRules.ts</code></td>
+          <td>Centralized voice rules, 850ms endpointing, scope boundaries, name spelling rule, and compiled system prompt.</td>
+        </tr>
+        <tr>
+          <td><code>src/core/voicePipeline.ts</code></td>
+          <td>Three-tier false-barge-in shield, audio-byte hangup calculation, acoustic echo suppression, and post-call quote extractor.</td>
+        </tr>
+        <tr>
+          <td><code>src/adapters/notifications/ProductionNotificationService.ts</code></td>
+          <td>Twilio SMS and Resend Email client with automatic E.164 phone formatting (<code>+1...</code>).</td>
+        </tr>
+        <tr>
+          <td><code>src/workers/queueWorker.ts</code></td>
+          <td>Background worker polling <code>queue_tasks</code> with dynamic resolution of customer and owner phone numbers.</td>
+        </tr>
+        <tr>
+          <td><code>src/server.ts</code></td>
+          <td>Fastify telephony gateway, dynamic host resolution, owner review actions, and office/admin portal routes.</td>
+        </tr>
+        <tr>
+          <td><code>MEMORY.md</code></td>
+          <td>Persistent Architectural Decision Record (ADR) sections 1 through 27 documenting all resolved hurdles.</td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
+
+  <!-- FOOTER -->
+  <footer>
+    <div>Generated by Antigravity AI Agent System (Advanced Agentic Coding)</div>
+    <div>Session Checkpoint: 2026-10-24 00:54 US/Pacific</div>
+  </footer>
+
+</body>
+</html>

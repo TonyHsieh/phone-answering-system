@@ -1,0 +1,14 @@
+node_modules/
+dist/
+.env
+.env.local
+.devenv/
+.direnv/
+.storage_recordings/
+*.log
+coverage/
+*.json.key
+*credential*.json*
+*calendar*.json*
+*service-account*.json*
+.DS_Store
