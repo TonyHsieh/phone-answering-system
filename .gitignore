@@ -12,3 +12,6 @@ coverage/
 *calendar*.json*
 *service-account*.json*
 .DS_Store
+
+.kitchen/evals/reports/
+.kitchen/eval_report.json
