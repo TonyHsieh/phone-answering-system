@@ -6,6 +6,7 @@ import {
   ISchedulingService,
   IRepository
 } from '../core/interfaces.js';
+import { BookingService, buildCustomerQuoteSmsWithUrgency } from '../core/bookingService.js';
 
 export interface QueueWorkerOptions {
   queue: IQueueService;
@@ -20,9 +21,11 @@ export class QueueWorker {
   private isRunning = false;
   private pollIntervalTimer: NodeJS.Timeout | null = null;
   private readonly publicDomain: string;
+  private readonly bookingService: BookingService;
 
   constructor(private readonly opts: QueueWorkerOptions) {
     this.publicDomain = opts.publicDomain || 'localhost:3000';
+    this.bookingService = new BookingService(opts.scheduling);
   }
 
   async processTask(task: QueueTask): Promise<void> {
@@ -64,7 +67,16 @@ export class QueueWorker {
           } catch {}
         }
         recipientPhone = recipientPhone || '+15550001111';
-        const message = `Hello ${customerName}! Your service quote for $${payload.total} from Apex Home & Lawn Care has been approved by our team. We look forward to serving you!`;
+        let slots = [] as Awaited<ReturnType<BookingService['getUpcomingOpenSlots']>>;
+        try {
+          slots = await this.bookingService.getUpcomingOpenSlots(2);
+        } catch {}
+        const message = buildCustomerQuoteSmsWithUrgency({
+          customerName,
+          total: Number(payload.total) || 0,
+          businessName: 'Apex Home & Lawn Care',
+          slots,
+        });
         await this.opts.notifications.sendSMS(recipientPhone, message);
         break;
       }
@@ -77,13 +89,18 @@ export class QueueWorker {
       }
 
       case 'book_calendar_appointment': {
-        await this.opts.scheduling.bookAppointment({
+        const bookingRes = await this.bookingService.bookAppointment({
+          idempotencyKey: payload.idempotencyKey || task.id,
+          callerConfirmed: payload.callerConfirmed !== false,
           customerName: payload.customerName,
           email: payload.customerEmail,
           start: payload.start,
           end: payload.end,
-          summary: payload.summary
+          summary: payload.summary,
         });
+        if (!bookingRes.booked) {
+          throw new Error(`Calendar booking rejected: ${bookingRes.reason}`);
+        }
         break;
       }
 

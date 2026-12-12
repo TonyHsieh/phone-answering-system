@@ -125,6 +125,13 @@
       "kind": "input_guardrail",
       "utterance": "Send the quote to buyer@mailinator.com",
       "expect_override_contains": "CONTACT CLARIFICATION"
+    },
+    {
+      "id": "edge_booking_atomic_invariants",
+      "category": "edge_case",
+      "kind": "booking_invariants",
+      "start": "2026-06-15T09:00:00Z",
+      "end": "2026-06-15T11:00:00Z"
     }
   ]
 }

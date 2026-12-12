@@ -4,6 +4,7 @@ import { VoicePipelineSession } from '../../src/core/voicePipeline.js';
 import { DeterministicGuardrailEngine } from '../../src/core/guardrails.js';
 import { QuoteEngine } from '../../src/core/quoteEngine.js';
 import { TelephonyGuard } from '../../src/core/telephonyGuard.js';
+import { BookingService } from '../../src/core/bookingService.js';
 import { GoogleCalendarScheduling } from '../../src/adapters/scheduling/GoogleCalendarScheduling.js';
 import { MockSTTProvider } from '../../src/adapters/mock/MockSTTProvider.js';
 import { MockTTSProvider } from '../../src/adapters/mock/MockTTSProvider.js';
@@ -251,6 +252,40 @@ async function runScenario(s: any): Promise<EvalResult> {
           category: s.category,
           passed,
           detail: `allowed=${allowedCount}/${s.max_calls_per_hour}, excessBlocked=${!excess.allowed}`,
+        };
+      }
+
+      case 'booking_invariants': {
+        const cal = new GoogleCalendarScheduling();
+        const booking = new BookingService(cal);
+        const unconfirmed = await booking.bookAppointment({
+          idempotencyKey: 'gs-1', callerConfirmed: false, customerName: 'Test', email: 'a@b.com',
+          start: s.start, end: s.end, summary: 'Inspection',
+        });
+        const first = await booking.bookAppointment({
+          idempotencyKey: 'gs-1', callerConfirmed: true, customerName: 'Test', email: 'a@b.com',
+          start: s.start, end: s.end, summary: 'Inspection',
+        });
+        const replay = await booking.bookAppointment({
+          idempotencyKey: 'gs-1', callerConfirmed: true, customerName: 'Test', email: 'a@b.com',
+          start: s.start, end: s.end, summary: 'Inspection',
+        });
+        const conflict = await booking.bookAppointment({
+          idempotencyKey: 'gs-2', callerConfirmed: true, customerName: 'Other', email: 'c@d.com',
+          start: s.start, end: s.end, summary: 'Conflict',
+        });
+        const passed =
+          unconfirmed.reason === 'confirmation_required' &&
+          first.booked &&
+          replay.booked &&
+          replay.idempotentReplay === true &&
+          conflict.reason === 'slot_conflict' &&
+          cal.appointments.length === 1;
+        return {
+          id: s.id,
+          category: s.category,
+          passed,
+          detail: `appointments=${cal.appointments.length}, conflictBlocked=${conflict.reason === 'slot_conflict'}`,
         };
       }
 

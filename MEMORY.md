@@ -514,7 +514,11 @@ During live telephony testing, three critical issues were observed:
 
 ---
 
-## 2026-12-12 — Live PSTN Call Turn-Taking & Brevity Root-Cause Audit (P0 Queue)
-1. **Double-Waiting on Crisp Answers (Latency Lag):** `DeepgramSTT.ts` waited `endpointing=850ms` before `speech_final`, `voicePipeline.ts` stacked another `450ms` timer, and `isIncompleteThought()` added `+750ms` for any `<= 2`-word reply (like `"Yes"` or `"94582"`), causing ~2s silence on finished answers. **Target Fix:** Lower Deepgram `endpointing` to `400ms` and dispatch `speech_final` in `~100ms` for complete short answers (yes/no, 5-digit zip, 10-digit phone, terminal punctuation).
-2. **Premature Cut-In During Thinking Pauses:** `isIncompleteThought()` did not detect hesitation fillers (`um`, `uh`, `hmm`, `well`, `let me`, `hold on`) or mid-number pauses (`3–9` digits). **Target Fix:** Replace blanket `words.length <= 2` rule with explicit hesitation/incomplete-number patience (`+900ms–1200ms`).
-3. **Spoken Turn Verbosity:** `maxWordsPerTurn: 30` in `voiceRules.ts` produces 10–12s spoken turns. **Target Fix:** Tighten target to `20` words (3–5s human receptionist cadence) and align `operatorEvaluator.ts` / `operator_personas.json`.
+## 2026-12-12 — Live PSTN Call Turn-Taking & Brevity Root-Cause Audit (RESOLVED — `feature/p0-voice-turn-taking`)
+1. **Premature Cut-Ins & Smart-Format Period Trap:** Deepgram `smart_format=true` appends `.` on mid-thought pauses. Restored `DeepgramSTT.ts` `endpointing=700ms`, removed `.` fast-dispatch (`450ms` normal, `200ms` only for standalone `yes`/`no`/5-digit zip/10-digit phone), and added `+1100ms` patience on thinking fillers and incomplete `3–9` digit phone sequences (`src/core/turnTaking.ts`).
+2. **Pre-Audio LLM Turn Supersede:** Added in-flight abort + history pop + utterance merge in `src/core/voicePipeline.ts` whenever the caller keeps speaking before `isAiSpeaking` becomes `true`, preventing duplicate questions and talking over the caller.
+3. **Digit-by-Digit Phone Readback & Brevity:** Added `formatPhoneNumbersForTTS()` (`510-397-8886` → `5 1 0, 3 9 7, 8 8 8 6`) before Cartesia TTS dispatch and tightened `maxWordsPerTurn` to `20` words. Locked in via Gate 3 `protected_tests` in `tests/voicePipeline.test.ts`.
+
+## 2026-12-12 — Section 10 Complete & Annotated Git Rollback Tags
+All Section 10 roadmap items (`10.1`–`10.4`), Operator Human-ness Eval, and P0 Voice Turn-Taking are merged to `main` and tagged for instant rollback:
+- `feature/kitchen-bootstrap` · `feature/10.1-contact-validation` · `feature/operator-humanness-eval` · `feature/10.2-sms-delivery-receipts` · `feature/p0-voice-turn-taking` · `feature/10.3-named-cloudflare-tunnel` · `feature/10.4-calendar-booking-service`

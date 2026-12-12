@@ -79,4 +79,30 @@ describe('QueueWorker', () => {
     expect(queue.tasks[0].attempts).toBe(2);
     expect(queue.tasks[0].status).toBe('failed');
   });
+
+  it('includes upcoming calendar slots and dynamic urgency copy in approved customer quote SMS', async () => {
+    const queue = new MockQueueService();
+    const notifications = new MockNotificationService();
+    const worker = new QueueWorker({
+      queue,
+      notifications,
+      storage: new MockStorageService(),
+      scheduling: new MockSchedulingService(),
+      repo: new MockRepository(),
+    });
+
+    await queue.enqueue('dispatch_customer_approved_quote', {
+      customerName: 'Sarah Lin',
+      customerPhone: '+19255551234',
+      total: 269,
+    });
+
+    const processed = await worker.runBatch(5);
+    expect(processed).toBe(1);
+    expect(notifications.sentSMS).toHaveLength(1);
+    expect(notifications.sentSMS[0].message).toContain('Upcoming openings:');
+    expect(notifications.sentSMS[0].message).toContain('1) ');
+    expect(notifications.sentSMS[0].message).toContain('2) ');
+    expect(notifications.sentSMS[0].message).toContain('first-come, first-served');
+  });
 });
