@@ -521,6 +521,6 @@ Return valid JSON adhering to this exact format:
       laborRateHourly: laborRate
     });
 
-    console.log(`[VoicePipelineSession] Automatically generated Quote #${quote.id.slice(0, 8)} ($${quote.totalQuotedPrice}) for ${customerName} (${customerPhone}) and enqueued owner alert.`);
+    console.log(`[VoicePipelineSession] Automatically generated Quote #${quote.id.slice(0, 8)} ($${quote.totalQuotedPrice}) for customer ${customer.id} and enqueued owner alert.`);
   }
 }
