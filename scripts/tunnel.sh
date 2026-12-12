@@ -22,6 +22,11 @@ if ! command -v cloudflared &>/dev/null; then
   exit 1
 fi
 
+if [[ -n "${CLOUDFLARE_TUNNEL_NAME:-}" ]]; then
+  echo "Starting Named Cloudflare Tunnel '${CLOUDFLARE_TUNNEL_NAME}' (see docs/named-cloudflare-tunnel.md)..."
+  exec cloudflared tunnel run "${CLOUDFLARE_TUNNEL_NAME}"
+fi
+
 echo "Copy the public URL below (ends with .trycloudflare.com) and configure in Twilio:"
 echo "  1. Twilio Console -> Phone Numbers -> Active Numbers -> Click your number"
 echo "  2. Under 'Voice Configuration':"

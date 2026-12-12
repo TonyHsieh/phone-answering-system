@@ -15,7 +15,7 @@
 - [x] **Operator Human-ness Eval (`feat/operator-humanness-eval`):** Automated multi-turn phone operator UX + LLM-as-a-Judge human-ness evaluator (`src/core/operatorEvaluator.ts`, `.kitchen/evals/operator_personas.json`, `npm run eval:operator`) — improved live Claude Haiku score from `2/6` (`87.8%`) to `6/6` (`94.7%`).
 - [x] **10.2 (`feat/sms-delivery-receipts`):** Twilio SMS & Resend Email delivery status webhooks (`POST /webhooks/twilio/sms-status`, `POST /webhooks/resend/email-status`), `notification_delivery_logs` table + idempotent repository upsert, `StatusCallback` wiring, `/office` delivery receipt badges (`Delivered`, `In-Flight`, `Delivery Failed` + tooltip), `npm run live` auto-tunnel launcher, and integration tests.
 - [x] **P0 (`feat/voice-turn-taking`):** Adaptive Turn-Taking, Hesitation Patience & Spoken Brevity (`src/core/turnTaking.ts`, `DeepgramSTT` `endpointing=400ms`, `100ms` fast dispatch on crisp answers, `+1100ms` patience on thinking fillers/incomplete digits, `maxWordsPerTurn: 20` + `28`-word live operator eval passing `6/6` at `17–26` words/turn).
-- [ ] **10.3 (`feat/named-cloudflare-tunnel`):** Persistent Named Cloudflare Tunnel configuration/docs (eliminating Quick Tunnel webhook resets).
+- [x] **10.3 (`feat/named-cloudflare-tunnel`):** Persistent Named Cloudflare Tunnel declarative config (`scripts/cloudflared-config.example.yml`), operational runbook (`docs/named-cloudflare-tunnel.md`), and `CLOUDFLARE_TUNNEL_NAME` support in `scripts/tunnel.sh`.
 - [ ] **10.4 (`feat/calendar-booking-service`):** Atomic `BookingService` over `ISchedulingService` (conflict check, idempotency key, TZ-aware ISO-8601 & DST tests, explicit caller confirmation, dynamic slot urgency in customer quote SMS).
 
 ---

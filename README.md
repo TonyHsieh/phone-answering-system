@@ -350,6 +350,8 @@ devenv up
 ```
 Then update `PUBLIC_DOMAIN` in `.env` and set **A CALL COMES IN** (`POST`) in [Twilio Console > Active Numbers](https://console.twilio.com/us1/develop/phone-numbers/manage/incoming) to `https://<YOUR-ACTIVE-TUNNEL-DOMAIN>/voice/incoming`.
 
+> **Permanent Static Domain:** To eliminate rotating Quick Tunnel URLs entirely, see [docs/named-cloudflare-tunnel.md](docs/named-cloudflare-tunnel.md) (`CLOUDFLARE_TUNNEL_NAME=<name> ./scripts/tunnel.sh`).
+
 ### 4. Operational Troubleshooting: Origin Service / `i/o timeout`
 If your tunnel logs output:
 ```text
