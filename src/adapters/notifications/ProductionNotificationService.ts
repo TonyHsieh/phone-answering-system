@@ -4,6 +4,7 @@ export interface ProductionNotificationOptions {
   twilioAccountSid?: string;
   twilioAuthToken?: string;
   twilioFromPhone?: string;
+  statusCallbackUrl?: string;
   resendApiKey?: string;
   fromEmail?: string;
 }
@@ -20,6 +21,7 @@ export class ProductionNotificationService implements INotificationService {
   private readonly twilioAccountSid: string;
   private readonly twilioAuthToken: string;
   private readonly twilioFromPhone: string;
+  private readonly statusCallbackUrl?: string;
   private readonly resendApiKey: string;
   private readonly fromEmail: string;
 
@@ -27,6 +29,7 @@ export class ProductionNotificationService implements INotificationService {
     this.twilioAccountSid = opts.twilioAccountSid ?? process.env.TWILIO_ACCOUNT_SID ?? '';
     this.twilioAuthToken = opts.twilioAuthToken ?? process.env.TWILIO_AUTH_TOKEN ?? '';
     this.twilioFromPhone = formatE164(opts.twilioFromPhone ?? process.env.TWILIO_PHONE_NUMBER ?? '+15551234567');
+    this.statusCallbackUrl = opts.statusCallbackUrl;
     this.resendApiKey = opts.resendApiKey ?? process.env.RESEND_API_KEY ?? '';
     this.fromEmail = opts.fromEmail ?? 'quotes@notifications.local';
   }
@@ -46,6 +49,9 @@ export class ProductionNotificationService implements INotificationService {
       From: this.twilioFromPhone,
       Body: message
     });
+    if (this.statusCallbackUrl) {
+      formParams.set('StatusCallback', this.statusCallbackUrl);
+    }
 
     const res = await fetch(url, {
       method: 'POST',

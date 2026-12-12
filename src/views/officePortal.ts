@@ -1,14 +1,36 @@
-import { CallAudit, Quote, Customer, Tenant } from '../core/interfaces.js';
+import { CallAudit, Quote, Customer, Tenant, NotificationDeliveryLog } from '../core/interfaces.js';
+
+function renderDeliveryBadge(receipt?: NotificationDeliveryLog): string {
+  if (!receipt) return '<span style="color:var(--muted); font-size:0.78rem;">&mdash; Pending</span>';
+  if (receipt.status === 'delivered') {
+    return `<span class="badge badge-approved" title="Carrier confirmed (${receipt.channel.toUpperCase()})">&#9679; Delivered</span>`;
+  }
+  if (receipt.status === 'failed' || receipt.status === 'bounced') {
+    const detail = [receipt.errorCode ? `Code ${receipt.errorCode}` : '', receipt.errorMessage || '']
+      .filter(Boolean)
+      .join(': ')
+      .replace(/"/g, '&quot;');
+    return `<span class="badge badge-failed" title="${detail || 'Carrier delivery failed'}">&#9679; Delivery Failed</span>`;
+  }
+  return `<span class="badge badge-pending" title="Status: ${receipt.status}">&#9679; In-Flight</span>`;
+}
 
 export function renderOfficePortalHtml(params: {
   tenant: Tenant;
   calls: CallAudit[];
   quotes: Quote[];
   customers: Customer[];
+  deliveryReceipts?: NotificationDeliveryLog[];
   successMessage?: string;
   errorMessage?: string;
 }): string {
-  const { tenant, calls, quotes, customers, successMessage, errorMessage } = params;
+  const { tenant, calls, quotes, customers, deliveryReceipts = [], successMessage, errorMessage } = params;
+  const receiptByQuote = new Map<string, NotificationDeliveryLog>();
+  for (const r of deliveryReceipts) {
+    if (r.quoteId && !receiptByQuote.has(r.quoteId)) {
+      receiptByQuote.set(r.quoteId, r);
+    }
+  }
 
   return `<!DOCTYPE html>
 <html lang="en">
@@ -46,6 +68,7 @@ export function renderOfficePortalHtml(params: {
     .badge { display: inline-block; padding: 0.2rem 0.5rem; border-radius: 9999px; font-size: 0.72rem; font-weight: 700; text-transform: uppercase; }
     .badge-approved { background: rgba(52, 211, 153, 0.15); color: var(--success); }
     .badge-pending { background: rgba(251, 191, 36, 0.15); color: var(--warning); }
+    .badge-failed { background: rgba(248, 113, 113, 0.15); color: var(--danger); }
     .form-group { margin-bottom: 1rem; }
     .form-group label { display: block; font-size: 0.82rem; color: var(--muted); margin-bottom: 0.35rem; }
     .form-group input, .form-group textarea { width: 100%; padding: 0.65rem; background: #030712; border: 1px solid var(--border); border-radius: 6px; color: #fff; font-size: 0.9rem; }
@@ -115,6 +138,7 @@ export function renderOfficePortalHtml(params: {
                 <th>Internal Est.</th>
                 <th>Quoted Total</th>
                 <th>Status</th>
+                <th>Delivery Receipt</th>
                 <th>Action</th>
               </tr>
             </thead>
@@ -125,6 +149,7 @@ export function renderOfficePortalHtml(params: {
                   <td style="color:var(--warning);">$${Number(q.internalCostEstimate).toFixed(2)}</td>
                   <td style="color:var(--primary); font-weight:700;">$${Number(q.totalQuotedPrice).toFixed(2)}</td>
                   <td><span class="badge ${q.status === 'approved' ? 'badge-approved' : 'badge-pending'}">${q.status.replace(/_/g, ' ')}</span></td>
+                  <td>${renderDeliveryBadge(receiptByQuote.get(q.id))}</td>
                   <td><a href="/quotes/review?token=${q.magicToken}" target="_blank" style="color:var(--primary); text-decoration:none; font-size:0.8rem;">Review Link &rarr;</a></td>
                 </tr>
               `).join('')}

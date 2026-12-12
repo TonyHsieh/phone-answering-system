@@ -114,6 +114,7 @@ export class ServiceContainer implements IServiceContainer {
         twilioAccountSid: env.TWILIO_ACCOUNT_SID,
         twilioAuthToken: env.TWILIO_AUTH_TOKEN,
         twilioFromPhone: env.TWILIO_PHONE_NUMBER,
+        statusCallbackUrl: env.PUBLIC_DOMAIN ? `https://${env.PUBLIC_DOMAIN}/webhooks/twilio/sms-status` : undefined,
         resendApiKey: env.RESEND_API_KEY
       });
     } else {

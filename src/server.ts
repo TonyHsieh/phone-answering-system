@@ -262,21 +262,83 @@ export async function buildServer(
     reply.type('text/html').send(html);
   });
 
+  // 5b. Carrier Delivery Receipt Webhooks (Twilio SMS & Resend Email)
+  fastify.post('/webhooks/twilio/sms-status', async (req, reply) => {
+    const body = (req.body || {}) as Record<string, string>;
+    const query = (req.query || {}) as { quoteId?: string };
+    const messageSid = body.MessageSid || body.SmsSid;
+    if (!messageSid) {
+      return reply.status(400).send({ error: 'Missing MessageSid' });
+    }
+    const rawStatus = (body.MessageStatus || body.SmsStatus || 'queued').toLowerCase();
+    const statusMap: Record<string, 'queued' | 'sent' | 'delivered' | 'failed'> = {
+      queued: 'queued',
+      accepted: 'queued',
+      sending: 'queued',
+      sent: 'sent',
+      delivered: 'delivered',
+      undelivered: 'failed',
+      failed: 'failed',
+    };
+    const record = await container.repo.recordDeliveryReceipt({
+      providerMessageId: messageSid,
+      quoteId: query.quoteId || body.quoteId || undefined,
+      channel: 'sms',
+      recipient: body.To || 'unknown',
+      status: statusMap[rawStatus] ?? 'queued',
+      errorCode: body.ErrorCode || undefined,
+      errorMessage: body.ErrorMessage || undefined,
+    });
+    return { ok: true, id: record.id, status: record.status };
+  });
+
+  fastify.post('/webhooks/resend/email-status', async (req, reply) => {
+    const body = (req.body || {}) as {
+      type?: string;
+      data?: { email_id?: string; to?: string[] | string; tags?: Record<string, string>; bounce?: { message?: string } };
+    };
+    const emailId = body.data?.email_id;
+    if (!emailId) {
+      return reply.status(400).send({ error: 'Missing data.email_id' });
+    }
+    const eventType = (body.type || '').toLowerCase();
+    const statusMap: Record<string, 'queued' | 'sent' | 'delivered' | 'bounced' | 'failed'> = {
+      'email.sent': 'sent',
+      'email.delivered': 'delivered',
+      'email.delivery_delayed': 'queued',
+      'email.bounced': 'bounced',
+      'email.complained': 'failed',
+    };
+    const toField = body.data?.to;
+    const recipient = Array.isArray(toField) ? toField[0] || 'unknown' : toField || 'unknown';
+    const record = await container.repo.recordDeliveryReceipt({
+      providerMessageId: emailId,
+      quoteId: body.data?.tags?.quoteId || undefined,
+      channel: 'email',
+      recipient,
+      status: statusMap[eventType] ?? 'sent',
+      errorMessage: body.data?.bounce?.message || undefined,
+    });
+    return { ok: true, id: record.id, status: record.status };
+  });
+
   // 6. In-Office Operations Portal (Desk View & Manual Intake)
   fastify.get('/office', async (req, reply) => {
     const tenant = await container.repo.ensureDefaultTenant();
 
-    const [calls, quotes, customers] = await Promise.all([
+    const [calls, quotes, customers, deliveryReceipts] = await Promise.all([
       container.repo.listRecentCalls(30),
       container.repo.listQuotes(30),
-      container.repo.listCustomers(30)
+      container.repo.listCustomers(30),
+      container.repo.listDeliveryReceipts(50)
     ]);
 
     const html = renderOfficePortalHtml({
       tenant,
       calls,
       quotes,
-      customers
+      customers,
+      deliveryReceipts
     });
     reply.type('text/html').send(html);
   });
