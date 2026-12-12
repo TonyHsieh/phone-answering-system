@@ -1,4 +1,5 @@
 import { INotificationService } from '../../core/interfaces.js';
+import { normalizeToE164 } from '../../core/contactValidation.js';
 
 export interface ProductionNotificationOptions {
   twilioAccountSid?: string;
@@ -7,14 +8,6 @@ export interface ProductionNotificationOptions {
   statusCallbackUrl?: string;
   resendApiKey?: string;
   fromEmail?: string;
-}
-
-function formatE164(phone: string): string {
-  const digits = phone.replace(/\D/g, '');
-  if (digits.length === 10) return `+1${digits}`;
-  if (digits.length === 11 && digits.startsWith('1')) return `+${digits}`;
-  if (phone.startsWith('+')) return phone;
-  return `+${digits}`;
 }
 
 export class ProductionNotificationService implements INotificationService {
@@ -28,7 +21,7 @@ export class ProductionNotificationService implements INotificationService {
   constructor(opts: ProductionNotificationOptions = {}) {
     this.twilioAccountSid = opts.twilioAccountSid ?? process.env.TWILIO_ACCOUNT_SID ?? '';
     this.twilioAuthToken = opts.twilioAuthToken ?? process.env.TWILIO_AUTH_TOKEN ?? '';
-    this.twilioFromPhone = formatE164(opts.twilioFromPhone ?? process.env.TWILIO_PHONE_NUMBER ?? '+15551234567');
+    this.twilioFromPhone = normalizeToE164(opts.twilioFromPhone ?? process.env.TWILIO_PHONE_NUMBER ?? '+15551234567');
     this.statusCallbackUrl = opts.statusCallbackUrl;
     this.resendApiKey = opts.resendApiKey ?? process.env.RESEND_API_KEY ?? '';
     this.fromEmail = opts.fromEmail ?? 'quotes@notifications.local';
@@ -40,7 +33,7 @@ export class ProductionNotificationService implements INotificationService {
       return;
     }
 
-    const formattedTo = formatE164(to);
+    const formattedTo = normalizeToE164(to);
     const url = `https://api.twilio.com/2010-04-01/Accounts/${this.twilioAccountSid}/Messages.json`;
     const authHeader = Buffer.from(`${this.twilioAccountSid}:${this.twilioAuthToken}`).toString('base64');
 

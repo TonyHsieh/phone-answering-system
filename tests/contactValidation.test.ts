@@ -1,9 +1,21 @@
 import { describe, it, expect } from 'vitest';
 import {
+  normalizeToE164,
   validatePhoneNumber,
   validateEmail,
   detectMalformedContactInUtterance,
 } from '../src/core/contactValidation.js';
+
+describe('normalizeToE164', () => {
+  it('normalizes 10-digit, 11-digit NANP, international, test, and empty phone inputs', () => {
+    expect(normalizeToE164('(510) 397-8886')).toBe('+15103978886');
+    expect(normalizeToE164('1-510-397-8886')).toBe('+15103978886');
+    expect(normalizeToE164('+1 (510) 397-8886')).toBe('+15103978886');
+    expect(normalizeToE164('+44 20 7946 0958')).toBe('+442079460958');
+    expect(normalizeToE164('+15551234567')).toBe('+15551234567');
+    expect(normalizeToE164('   ')).toBe('');
+  });
+});
 
 describe('validatePhoneNumber (NANP & E.164)', () => {
   it('accepts valid 10-digit and +1 11-digit NANP numbers and normalizes to E.164', () => {

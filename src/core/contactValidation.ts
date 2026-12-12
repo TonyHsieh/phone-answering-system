@@ -31,6 +31,15 @@ function emailClarification(reason: EmailValidationReason): ContactClarification
   };
 }
 
+export function normalizeToE164(raw: string): string {
+  const trimmed = raw.trim();
+  const digits = trimmed.replace(/\D/g, '');
+  if (digits.length === 10) return `+1${digits}`;
+  if (digits.length === 11 && digits.startsWith('1')) return `+${digits}`;
+  if (digits.length > 0) return `+${digits}`;
+  return trimmed;
+}
+
 export function validatePhoneNumber(raw: string): PhoneValidationResult {
   const trimmed = raw.trim();
   const digits = trimmed.replace(/\D/g, '');
@@ -48,7 +57,7 @@ export function validatePhoneNumber(raw: string): PhoneValidationResult {
     if (/^(\d)\1+$/.test(digits)) {
       return { valid: false, digitCount: digits.length, reason: 'dummy_number' };
     }
-    return { valid: true, e164: `+${digits}`, digitCount: digits.length };
+    return { valid: true, e164: normalizeToE164(trimmed), digitCount: digits.length };
   } else {
     return { valid: false, digitCount: digits.length, reason: 'invalid_format' };
   }
@@ -71,7 +80,7 @@ export function validatePhoneNumber(raw: string): PhoneValidationResult {
     return { valid: false, digitCount: digits.length, reason: 'dummy_number' };
   }
 
-  return { valid: true, e164: `+1${national}`, digitCount: digits.length };
+  return { valid: true, e164: normalizeToE164(trimmed), digitCount: digits.length };
 }
 
 export function validateEmail(raw: string): EmailValidationResult {
