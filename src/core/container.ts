@@ -26,6 +26,7 @@ import { ProductionNotificationService } from '../adapters/notifications/Product
 import { S3CompatibleStorage } from '../adapters/storage/S3CompatibleStorage.js';
 import { GoogleCalendarScheduling } from '../adapters/scheduling/GoogleCalendarScheduling.js';
 import { PostgresRepository } from '../adapters/db/PostgresRepository.js';
+import { PostgresQueueService } from '../adapters/db/PostgresQueueService.js';
 import { EnvConfig } from '../config/env.js';
 
 export class ServiceContainer implements IServiceContainer {
@@ -86,7 +87,13 @@ export class ServiceContainer implements IServiceContainer {
     }
 
     // 5. Queue: Transactional Outbox Queue
-    this.queue = overrides.queue ?? new MockQueueService();
+    if (overrides.queue) {
+      this.queue = overrides.queue;
+    } else if (env.DATABASE_URL) {
+      this.queue = new PostgresQueueService(env.DATABASE_URL);
+    } else {
+      this.queue = new MockQueueService();
+    }
 
     // 6. Storage: Cloudflare R2 / S3 (or local disk fallback)
     if (overrides.storage) {
