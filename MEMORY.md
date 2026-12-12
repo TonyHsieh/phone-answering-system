@@ -511,3 +511,10 @@ During live telephony testing, three critical issues were observed:
 3. **Strict E.164 Formatting ([`src/adapters/notifications/ProductionNotificationService.ts`](file:///home/tonyh/_Projects/phone-answering-system/src/adapters/notifications/ProductionNotificationService.ts))**:
    - Added automatic `formatE164()` normalizer to `sendSMS()`, ensuring both `To` and `From` are converted into valid E.164 format (e.g. `+19252906881` and `+15103978886`).
    - Verified live SMS delivery to `+15103978886` with Twilio HTTP 201 response.
+
+---
+
+## 2026-12-12 — Live PSTN Call Turn-Taking & Brevity Root-Cause Audit (P0 Queue)
+1. **Double-Waiting on Crisp Answers (Latency Lag):** `DeepgramSTT.ts` waited `endpointing=850ms` before `speech_final`, `voicePipeline.ts` stacked another `450ms` timer, and `isIncompleteThought()` added `+750ms` for any `<= 2`-word reply (like `"Yes"` or `"94582"`), causing ~2s silence on finished answers. **Target Fix:** Lower Deepgram `endpointing` to `400ms` and dispatch `speech_final` in `~100ms` for complete short answers (yes/no, 5-digit zip, 10-digit phone, terminal punctuation).
+2. **Premature Cut-In During Thinking Pauses:** `isIncompleteThought()` did not detect hesitation fillers (`um`, `uh`, `hmm`, `well`, `let me`, `hold on`) or mid-number pauses (`3–9` digits). **Target Fix:** Replace blanket `words.length <= 2` rule with explicit hesitation/incomplete-number patience (`+900ms–1200ms`).
+3. **Spoken Turn Verbosity:** `maxWordsPerTurn: 30` in `voiceRules.ts` produces 10–12s spoken turns. **Target Fix:** Tighten target to `20` words (3–5s human receptionist cadence) and align `operatorEvaluator.ts` / `operator_personas.json`.
