@@ -63,7 +63,7 @@ export class GoogleCalendarScheduling implements ISchedulingService {
   }> = [];
 
   constructor(opts: CalendarOptions = {}) {
-    let raw = opts.credentialsJson || process.env.GOOGLE_CALENDAR_CREDENTIALS || '';
+    let raw = opts.credentialsJson ?? process.env.GOOGLE_CALENDAR_CREDENTIALS ?? '';
     if (raw && !raw.trim().startsWith('{')) {
       const resolvedPath = path.resolve(process.cwd(), raw.trim());
       if (fs.existsSync(resolvedPath)) {

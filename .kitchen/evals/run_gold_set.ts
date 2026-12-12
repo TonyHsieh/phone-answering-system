@@ -80,7 +80,7 @@ async function runScenario(s: any): Promise<EvalResult> {
       }
 
       case 'calendar_availability': {
-        const cal = new GoogleCalendarScheduling();
+        const cal = new GoogleCalendarScheduling({ credentialsJson: '' });
         const slots = await cal.checkAvailability(s.date);
         const tzValid = slots.every((sl) => ISO_TZ_REGEX.test(sl.start) && ISO_TZ_REGEX.test(sl.end));
         const passed = slots.length >= s.min_slots && tzValid;
@@ -256,7 +256,7 @@ async function runScenario(s: any): Promise<EvalResult> {
       }
 
       case 'booking_invariants': {
-        const cal = new GoogleCalendarScheduling();
+        const cal = new GoogleCalendarScheduling({ credentialsJson: '' });
         const booking = new BookingService(cal);
         const unconfirmed = await booking.bookAppointment({
           idempotencyKey: 'gs-1', callerConfirmed: false, customerName: 'Test', email: 'a@b.com',
