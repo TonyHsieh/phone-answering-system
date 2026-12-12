@@ -23,7 +23,7 @@ export class DeepgramSTTProvider implements ISTTProvider {
     const sampleRate = opts.sampleRate ?? 8000;
     const encoding = opts.encoding ?? 'mulaw';
     const channels = opts.channels ?? 1;
-    const endpointing = opts.endpointingMs ?? 400;
+    const endpointing = opts.endpointingMs ?? 700;
 
     this.url = opts.urlOverride || 
       `wss://api.deepgram.com/v1/listen?model=nova-3&smart_format=true&encoding=${encoding}&sample_rate=${sampleRate}&channels=${channels}&endpointing=${endpointing}&interim_results=true`;

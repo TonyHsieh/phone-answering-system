@@ -63,6 +63,16 @@ export function needsThinkingPatience(text: string): PatienceDecision {
   return { needsPatience: false, extraMs: 0 };
 }
 
+export function formatPhoneNumbersForTTS(text: string): string {
+  // Convert 10-digit (or +1 11-digit) phone numbers into space-separated single digits
+  // so TTS reads "5 1 0, 3 9 7, 8 8 8 6" instead of "five hundred ten, eight thousand..."
+  return text.replace(
+    /(?:\+?1[\s.-]?)?\(?([2-9]\d{2})\)?[\s.-]?(\d{3})[\s.-]?(\d{4})\b/g,
+    (_m, area: string, exch: string, sub: string) =>
+      `${area.split('').join(' ')}, ${exch.split('').join(' ')}, ${sub.split('').join(' ')}`
+  );
+}
+
 export function computeEndpointingDelayMs(params: EndpointingParams): number {
   const { text, baseTimeoutMs, speechFinal, msSinceBargeIn } = params;
 
@@ -74,16 +84,17 @@ export function computeEndpointingDelayMs(params: EndpointingParams): number {
 
   let delayMs: number;
   if (patience.needsPatience) {
-    delayMs = (speechFinal ? 350 : baseTimeoutMs) + patience.extraMs;
+    delayMs = (speechFinal ? 550 : baseTimeoutMs) + patience.extraMs;
   } else if (speechFinal) {
-    const hasTerminalPunctuation = /[.?!]$/.test(trimmed);
-    delayMs = isCompleteShortAnswer(trimmed) || hasTerminalPunctuation ? 100 : 220;
+    // Only fast-dispatch explicit standalone short answers (yes/no/zip/10-digit phone).
+    // Do NOT fast-dispatch on "." because Deepgram smart_format adds "." on mid-thought pauses.
+    delayMs = isCompleteShortAnswer(trimmed) ? 200 : 450;
   } else {
     delayMs = baseTimeoutMs;
   }
 
   if (msSinceBargeIn < 2500) {
-    delayMs = Math.max(delayMs, 950);
+    delayMs = Math.max(delayMs, 1100);
   }
 
   return delayMs;

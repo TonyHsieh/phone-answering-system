@@ -11,7 +11,7 @@ import {
 import { QuoteEngine } from './quoteEngine.js';
 import { DeterministicGuardrailEngine } from './guardrails.js';
 import { validatePhoneNumber } from './contactValidation.js';
-import { computeEndpointingDelayMs } from './turnTaking.js';
+import { computeEndpointingDelayMs, formatPhoneNumbersForTTS } from './turnTaking.js';
 import { buildVoiceSystemPrompt, DEFAULT_VOICE_RULES } from '../config/voiceRules.js';
 
 export interface VoicePipelineOptions {
@@ -37,6 +37,7 @@ export class VoicePipelineSession {
   
   private endpointingTimer: NodeJS.Timeout | null = null;
   private activeAbortController: AbortController | null = null;
+  private inFlightUserText = '';
   private readonly endpointingTimeoutMs: number;
   private readonly messages: ILLMMessage[] = [];
   private callStartTime = 0;
@@ -147,6 +148,18 @@ export class VoicePipelineSession {
 
         if (!isTrailingPacket && !isSelfEcho && !isAcousticPop) {
           this.triggerBargeIn();
+        }
+      } else if (this.activeAbortController && !this.isAcousticEcho(text) && text.length >= 3) {
+        // Pre-audio supersede: caller continued speaking while LLM was still thinking.
+        // Abort the stale LLM call and merge the caller's full thought into one turn.
+        const priorText = this.inFlightUserText;
+        this.inFlightUserText = '';
+        this.triggerBargeIn();
+        if (this.messages.length > 0 && this.messages[this.messages.length - 1].role === 'user') {
+          this.messages.pop();
+        }
+        if (priorText) {
+          this.accumulatedUserTranscript = priorText + (this.accumulatedUserTranscript ? ' ' + this.accumulatedUserTranscript : '');
         }
       }
 
@@ -272,8 +285,10 @@ export class VoicePipelineSession {
 
     this.messages.push({ role: 'user', content: userUtterance });
 
-    this.activeAbortController = new AbortController();
-    const signal = this.activeAbortController.signal;
+    const controller = new AbortController();
+    this.activeAbortController = controller;
+    this.inFlightUserText = userUtterance;
+    const signal = controller.signal;
 
     try {
       const stream = this.opts.llm.generateStream({
@@ -302,14 +317,14 @@ export class VoicePipelineSession {
 
         // Punctuation chunking: dispatch to TTS as soon as a clause boundary is reached
         if (/[.?!,\n]/.test(token) && tokenBuffer.trim().length > 0) {
-          this.opts.tts.sendTextChunk(tokenBuffer.trim());
+          this.opts.tts.sendTextChunk(formatPhoneNumbersForTTS(tokenBuffer.trim()));
           tokenBuffer = '';
         }
       }
 
       // Flush remaining tokens
       if (tokenBuffer.trim().length > 0 && !signal.aborted) {
-        this.opts.tts.sendTextChunk(tokenBuffer.trim());
+        this.opts.tts.sendTextChunk(formatPhoneNumbersForTTS(tokenBuffer.trim()));
       }
 
       if (turnResponse.trim()) {
@@ -330,7 +345,10 @@ export class VoicePipelineSession {
       }
       throw err;
     } finally {
-      this.activeAbortController = null;
+      if (this.activeAbortController === controller) {
+        this.activeAbortController = null;
+        this.inFlightUserText = '';
+      }
     }
   }
 

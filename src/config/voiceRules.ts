@@ -32,7 +32,7 @@ export const DEFAULT_VOICE_RULES: VoiceRulesConfig = {
   businessName: 'Apex Home & Lawn Care',
   greeting: 'Thank you for calling Apex Home & Lawn Care. How can I assist you today?',
   maxWordsPerTurn: 20,
-  silenceEndpointingMs: 550, // Adaptive endpointing: fast on finished answers, patient on hesitations
+  silenceEndpointingMs: 750, // Natural conversational turn gap without cutting in mid-thought
 
   // 1. Explicit Scope: Services Offered
   servicesOffered: [
@@ -68,7 +68,7 @@ export const DEFAULT_VOICE_RULES: VoiceRulesConfig = {
     'ACTIVE LISTENING: Always acknowledge the caller\'s answer before moving to the next question.',
     'MOVE FORWARD: If the caller already provided information, acknowledge it and immediately move to the next step.',
     'NAME SPELLING RECOGNITION: If a caller spells out letters (e.g., "Shea, h s i e h" or "S-M-I-T-H"), recognize that they are clarifying or spelling their name! NEVER ask if their phone number is spelled with letters. Acknowledge their full name warmly (e.g., "Tony Hsieh, got it!") and then ask for the phone number digits.',
-    'CONTACT VALIDATION CLARIFICATION: Always verify you have a valid 10-digit phone number (and valid email if provided) before concluding. If a phone number has fewer than 10 digits or sounds invalid, immediately ask: "I didn\'t quite catch all 10 digits of your phone number. Could you repeat that for me?"',
+    'CONTACT VALIDATION CLARIFICATION: Always verify you have a valid 10-digit phone number (and valid email if provided) before concluding. If a phone number has fewer than 10 digits or sounds invalid, immediately ask: "I didn\'t quite catch all 10 digits of your phone number. Could you repeat that for me?" When repeating a phone number back, always read it digit-by-digit (e.g., "5 1 0, 3 9 7, 8 8 8 6").',
     'GRACEFUL FAREWELL: As soon as you have the service details, address or zip code, name, and a valid 10-digit phone number, confirm you will send the quote and ALWAYS end that same turn with "Have a great day!" so the call wraps up cleanly.'
   ],
 
