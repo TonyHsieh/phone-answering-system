@@ -39,6 +39,8 @@ Every AI coding agent and reviewer MUST read this file before modifying code. Vi
 - **WebSocket Handshake & Barge-In Integrity:**
   - Attach WebSocket `on('message')` synchronously on `/voice/stream` in `src/server.ts` so Twilio's initial `start` frame (`streamSid`, `callSid`) is never dropped; always `await fastify.register(fastifyWebsocket)`.
   - Hard barge-in MUST purge Twilio's buffer (`sendClearBuffer()`), abort the LLM `AbortController`, cancel TTS (`flushAndCancel()`), and respect the three-tier self-echo / 350ms grace-window guard.
+  - **Adaptive Turn-Taking & Pre-Audio Supersede:** Keep Deepgram `endpointing >= 600ms` (default `700ms`); NEVER fast-dispatch on `.` (Deepgram `smart_format=true` appends `.` on mid-thought pauses). If the caller keeps speaking while an LLM turn is in flight (before `isAiSpeaking` becomes `true`), abort the stale LLM call, pop the partial turn, and merge the caller's full thought into one turn.
+  - **TTS Phone Number Readback:** Always format 10-digit phone numbers digit-by-digit (`formatPhoneNumbersForTTS`, e.g., `5 1 0, 3 9 7, 8 8 8 6`) before TTS dispatch so Cartesia never pronounces them as cardinal numbers.
   - Farewell auto-hangup MUST calculate remaining playback from actual 8kHz μ-law bytes sent (`bytes / 8000`) plus post-speech buffer, and cancel if the caller barges in.
 - **Toll-Fraud & Resilience:** Preserve per-caller rate limiting (`src/core/telephonyGuard.ts`), 10-minute TwiML max duration, and fast-fail PostgreSQL fallback (`connectionTimeoutMillis`) with explicit `.catch()` handlers so DB outages never crash the gateway.
 
@@ -52,6 +54,7 @@ Every AI coding agent and reviewer MUST read this file before modifying code. Vi
   - Every new conditional branch (`if/else`, guardrail, error handler, confirmation check) requires at least one unit test exercising it.
   - Do not mock out core business invariants (conflict checks, timezone math, guardrails, quote math); test against real fixtures.
   - No leftover `console.log`, `debugger`, `.skip()`, or unresolved `TODO`/`FIXME` in committed diffs.
+  - **Operator Human-ness Verification:** Any change to `src/config/voiceRules.ts`, `src/core/guardrails.ts`, or `src/core/voicePipeline.ts` MUST be verified with `npm run eval:operator` (live LLM-as-a-Judge, or `--mock` in offline CI) in addition to Vitest. Lock live-call bug fixes into Gate 3 `protected_tests` (`tests/voicePipeline.test.ts`).
 - **Environment Precedence:** `.env` values explicitly override parent shell / `devenv.nix` defaults (`src/config/env.ts`).
 
 ---
@@ -70,3 +73,4 @@ Every AI coding agent and reviewer MUST read this file before modifying code. Vi
    ```
    - Useful dev tools: `npm run sim` (CLI call simulator), `npm run check` (live vendor API sanity probe).
 6. **Handoff:** Update `.kitchen/STATE.md` when completing milestones or ending a session.
+7. **Tag Completed Milestones:** After merging each completed feature into `main`, create a local annotated Git tag (`git tag -a feature/<slug> -m "<summary>"`) so any milestone can be rolled back cleanly.
