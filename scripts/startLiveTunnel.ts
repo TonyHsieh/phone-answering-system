@@ -71,38 +71,59 @@ async function main() {
   process.on('SIGINT', shutdown);
   process.on('SIGTERM', shutdown);
 
+  const startTunnelAttempt = () =>
+    new Promise<{ tunnel: ChildProcess; domain: string }>((resolve, reject) => {
+      const tunnel = spawn('cloudflared', ['tunnel', '--url', `http://localhost:${port}`], {
+        stdio: ['ignore', 'pipe', 'pipe'],
+      });
+      const logs: string[] = [];
+      let settled = false;
+
+      const timeout = setTimeout(() => {
+        if (!settled) {
+          settled = true;
+          if (!tunnel.killed) tunnel.kill('SIGTERM');
+          reject(new Error(`Timed out waiting for trycloudflare.com URL (30s)\n${logs.slice(-8).join('\n')}`));
+        }
+      }, 30_000);
+
+      const onData = (buf: Buffer) => {
+        const text = buf.toString('utf8');
+        for (const line of text.split(/\r?\n/)) {
+          if (line.trim()) logs.push(line.trim());
+        }
+        const found = extractTryCloudflareDomain(text);
+        if (found && !settled) {
+          settled = true;
+          clearTimeout(timeout);
+          resolve({ tunnel, domain: found });
+        }
+      };
+      tunnel.stdout?.on('data', onData);
+      tunnel.stderr?.on('data', onData);
+      tunnel.on('error', (err) => {
+        if (!settled) { settled = true; clearTimeout(timeout); reject(err); }
+      });
+      tunnel.on('exit', (code) => {
+        if (!settled) {
+          settled = true;
+          clearTimeout(timeout);
+          const tail = logs.slice(-8).join('\n');
+          reject(new Error(`cloudflared exited (${code})${tail ? `:\n${tail}` : ''}`));
+        }
+      });
+    });
+
   process.stdout.write(`[Live] Starting Cloudflare Quick Tunnel -> http://localhost:${port}...\n`);
-  const tunnel = spawn('cloudflared', ['tunnel', '--url', `http://localhost:${port}`], {
-    stdio: ['ignore', 'pipe', 'pipe'],
-  });
+  let result: { tunnel: ChildProcess; domain: string };
+  try {
+    result = await startTunnelAttempt();
+  } catch (firstErr: any) {
+    process.stderr.write(`[Live] Initial tunnel attempt failed (${firstErr?.message?.split('\n')[0]}). Retrying once...\n`);
+    result = await startTunnelAttempt();
+  }
+  const { tunnel, domain } = result;
   children.push(tunnel);
-
-  const domain = await new Promise<string>((resolve, reject) => {
-    let settled = false;
-    const timeout = setTimeout(() => {
-      if (!settled) {
-        settled = true;
-        reject(new Error('Timed out waiting for trycloudflare.com URL (30s)'));
-      }
-    }, 30_000);
-
-    const onData = (buf: Buffer) => {
-      const found = extractTryCloudflareDomain(buf.toString('utf8'));
-      if (found && !settled) {
-        settled = true;
-        clearTimeout(timeout);
-        resolve(found);
-      }
-    };
-    tunnel.stdout?.on('data', onData);
-    tunnel.stderr?.on('data', onData);
-    tunnel.on('error', (err) => {
-      if (!settled) { settled = true; clearTimeout(timeout); reject(err); }
-    });
-    tunnel.on('exit', (code) => {
-      if (!settled) { settled = true; clearTimeout(timeout); reject(new Error(`cloudflared exited (${code})`)); }
-    });
-  });
 
   process.stdout.write(`[Live] Tunnel ready: https://${domain}\n`);
 
