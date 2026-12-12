@@ -84,4 +84,11 @@ describe('DeepgramSTTProvider Protocol & Contract', () => {
       'Cannot send audio: Deepgram WebSocket is not connected'
     );
   });
+
+  it('configures default Deepgram endpointing >= 600ms to prevent mid-sentence cut-ins', () => {
+    const provider = new DeepgramSTTProvider({ apiKey: 'key' }) as any;
+    const match = String(provider.url).match(/endpointing=(\d+)/);
+    expect(match).not.toBeNull();
+    expect(Number(match![1])).toBeGreaterThanOrEqual(600);
+  });
 });

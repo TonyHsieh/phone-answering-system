@@ -249,4 +249,96 @@ describe('VoicePipelineSession', () => {
     expect(quotes.length).toBeGreaterThan(0);
     expect(quotes[0].status).toBe('pending_owner_approval');
   });
+
+  it('aborts in-flight LLM turn before audio starts and merges continued caller speech into one turn', async () => {
+    const telephony = new MockTelephonyBridge();
+    const stt = new MockSTTProvider();
+    const tts = new MockTTSProvider();
+    const receivedUserHistories: string[][] = [];
+    let abortedCount = 0;
+
+    const slowLlm = {
+      async *generateStream(params: { messages: Array<{ role: string; content: string }>; signal?: AbortSignal }) {
+        receivedUserHistories.push(
+          params.messages.filter((m) => m.role === 'user').map((m) => m.content)
+        );
+        // Simulate LLM thinking latency before first token/audio arrives
+        await new Promise((r) => setTimeout(r, 45));
+        if (params.signal?.aborted) {
+          abortedCount += 1;
+          return;
+        }
+        yield 'Got it! ';
+        yield 'What is your zip code?';
+      },
+      async executeStructuredTool() {
+        throw new Error('Not used');
+      },
+    };
+
+    const session = new VoicePipelineSession({
+      telephony,
+      stt,
+      tts,
+      llm: slowLlm as any,
+      repo: new MockRepository(),
+      queue: new MockQueueService(),
+      tenant: dummyTenant,
+      endpointingTimeoutMs: 15,
+      greetOnStart: false,
+    });
+
+    await session.initialize();
+    telephony.simulateCallStart('stream_sup', 'call_sup');
+
+    // Caller speaks first half; endpointing (15ms) fires and LLM starts thinking (45ms)
+    await stt.simulateUtterance(['My yard is about 3000 square feet']);
+    await new Promise((r) => setTimeout(r, 25));
+
+    // Caller continues speaking BEFORE AI audio has started
+    expect(session.isAiSpeaking).toBe(false);
+    await stt.simulateUtterance(['and I also need hedge trimming.']);
+    await new Promise((r) => setTimeout(r, 110));
+
+    expect(abortedCount).toBe(1);
+    expect(receivedUserHistories).toHaveLength(2);
+    // Second LLM call must contain ONE merged user message, never duplicated turns
+    expect(receivedUserHistories[1]).toEqual([
+      'My yard is about 3000 square feet and I also need hedge trimming.',
+    ]);
+    expect(tts.receivedTextChunks.filter((c) => c.includes('zip code'))).toHaveLength(1);
+  });
+
+  it('formats 10-digit phone numbers digit-by-digit before dispatching to TTS', async () => {
+    const telephony = new MockTelephonyBridge();
+    const stt = new MockSTTProvider();
+    const tts = new MockTTSProvider();
+    const llm = new MockLLMProvider({
+      streamTokens: ['Got it, we will text 510-397-8886 about your quote in 94582.'],
+      delayPerTokenMs: 1,
+    });
+
+    const session = new VoicePipelineSession({
+      telephony,
+      stt,
+      tts,
+      llm,
+      repo: new MockRepository(),
+      queue: new MockQueueService(),
+      tenant: dummyTenant,
+      endpointingTimeoutMs: 10,
+      greetOnStart: false,
+    });
+
+    await session.initialize();
+    telephony.simulateCallStart('stream_tts_phone', 'call_tts_phone');
+
+    await stt.simulateUtterance(['My number is 510-397-8886']);
+    await new Promise((r) => setTimeout(r, 60));
+
+    const spoken = tts.receivedTextChunks.join(' ');
+    expect(spoken).toContain('5 1 0, 3 9 7, 8 8 8 6');
+    expect(spoken).not.toContain('510-397-8886');
+    expect(spoken).toContain('94582');
+  });
 });
