@@ -328,31 +328,27 @@ GOOGLE_CALENDAR_CREDENTIALS=./google-calendar-credential.json
 - Linux / macOS with Nix Flakes or WSL2.
 - Node.js 22+ with `tsx` installed.
 
-### 1. Start Database & Gateway Services
-You must ensure the backend server is running on port 3000 before receiving calls:
+### 1. One-Command Live Call Launch (Recommended)
+To spin up a live PSTN-ready session in a single terminal with **zero manual copy-pasting**:
 ```bash
-# Option A: Start background PostgreSQL and watching gateway together:
+npm run live
+```
+This runs `scripts/startLiveTunnel.ts`, which automatically:
+1. Starts `cloudflared tunnel --url http://localhost:3000` and captures the generated `https://<random>.trycloudflare.com` hostname.
+2. Updates `PUBLIC_DOMAIN` in `.env` so quote magic links, TwiML `<Stream>` URLs, and Twilio SMS `StatusCallback` delivery receipts point to the active tunnel.
+3. Calls the Twilio REST API (using `TWILIO_ACCOUNT_SID`, `TWILIO_AUTH_TOKEN`, and `TWILIO_PHONE_NUMBER` from `.env`) to update your phone number's `VoiceUrl` (`POST`) to `https://<random>.trycloudflare.com/voice/incoming`.
+4. Launches `npm run dev` and tears down both processes cleanly on `Ctrl+C`.
+
+### 2. Manual Two-Terminal Setup (Alternative)
+If you prefer running services separately:
+```bash
+# Terminal 1 — Start background PostgreSQL + gateway (or `npm run dev` alone):
 devenv up
 
-# Option B: Run the Fastify server directly with hot reloading:
-npm run dev
-```
-
-### 2. Expose Public Webhook Tunnel for Twilio
-In a separate terminal, launch the Cloudflare edge tunnel:
-```bash
+# Terminal 2 — Launch Cloudflare Quick Tunnel:
 ./scripts/tunnel.sh
 ```
-The script will display your active tunnel domain (e.g., `https://concentration-coming-departments-discretion.trycloudflare.com`).
-
-### 3. Twilio Carrier Console Webhook Configuration
-To connect phone calls to your local development machine:
-1. Open the [Twilio Console > Active Numbers](https://console.twilio.com/us1/develop/phone-numbers/manage/incoming).
-2. Click your phone number **`+1 (925) 290-6881`**.
-3. Scroll to **Voice Configuration**:
-   - **A CALL COMES IN**: Set to `Webhook` (HTTP POST)
-   - **URL**: `https://<YOUR-ACTIVE-TUNNEL-DOMAIN>/voice/incoming`
-4. Click **Save Configuration**.
+Then update `PUBLIC_DOMAIN` in `.env` and set **A CALL COMES IN** (`POST`) in [Twilio Console > Active Numbers](https://console.twilio.com/us1/develop/phone-numbers/manage/incoming) to `https://<YOUR-ACTIVE-TUNNEL-DOMAIN>/voice/incoming`.
 
 ### 4. Operational Troubleshooting: Origin Service / `i/o timeout`
 If your tunnel logs output:
@@ -371,8 +367,14 @@ ERR error="Unable to reach the origin service. The service may be down or it may
 # Run comprehensive API credential sanity check:
 npm run check
 
-# Run automated vitest test suite (38 unit & integration tests):
+# Run automated vitest test suite (58 unit & integration tests):
 npm test
+
+# Run automated multi-turn Phone Operator Human-ness Eval (live Claude Haiku + LLM-as-a-Judge):
+npm run eval:operator
+# Local Ollama mode (zero cloud cost) or offline deterministic mock mode:
+npm run eval:operator -- --local
+npm run eval:operator -- --mock
 
 # Compile TypeScript production build:
 npm run build
@@ -386,9 +388,11 @@ npm run sim
 | Interface | Local Address | Public Cloudflare Address | External Console |
 | :--- | :--- | :--- | :--- |
 | **PSTN Telephony Line** | N/A | PSTN: `+1 (925) 290-6881` | [Twilio Console](https://console.twilio.com) |
-| **Incoming Voice Webhook** | `http://localhost:3000/voice/incoming` | `https://<tunnel-domain>/voice/incoming` | Configured in Twilio Active Numbers |
+| **Incoming Voice Webhook** | `http://localhost:3000/voice/incoming` | `https://<tunnel-domain>/voice/incoming` | Auto-configured by `npm run live` |
 | **Bi-Directional Audio Stream**| `ws://localhost:3000/voice/stream` | `wss://<tunnel-domain>/voice/stream` | Twilio Media Stream Handshake |
-| **Office Operations Desk** | `http://localhost:3000/office` | `https://<tunnel-domain>/office` | Internal CRM & Live Call Feed |
+| **Twilio SMS Receipt Webhook** | `http://localhost:3000/webhooks/twilio/sms-status` | `https://<tunnel-domain>/webhooks/twilio/sms-status` | Twilio `StatusCallback` (auto-attached) |
+| **Resend Email Receipt Webhook** | `http://localhost:3000/webhooks/resend/email-status` | `https://<tunnel-domain>/webhooks/resend/email-status` | Resend Delivery Webhooks |
+| **Office Operations Desk** | `http://localhost:3000/office` | `https://<tunnel-domain>/office` | Internal CRM, Live Call Feed & Delivery Badges |
 | **Admin Control Plane** | `http://localhost:3000/admin` | `https://<tunnel-domain>/admin` | System Health & DLQ Management |
 | **Voice AI Web Simulator** | `http://localhost:3000/office/simulator` | `https://<tunnel-domain>/office/simulator` | In-Browser Audio & Prompt Testing |
 | **Owner Review Magic Link** | `http://localhost:3000/quotes/review` | `https://<tunnel-domain>/quotes/review?token=...`| Dispatched via SMS / Email |
