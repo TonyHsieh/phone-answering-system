@@ -41,4 +41,16 @@ describe('DeterministicGuardrailEngine', () => {
     expect(DeterministicGuardrailEngine.isSafeChunk("Our standard labor rate is $95 per hour.")).toBe(true);
     expect(DeterministicGuardrailEngine.isSafeChunk("I will record your requirements for the business owner to review.")).toBe(true);
   });
+
+  it('triggers in-dialogue clarification override on incomplete phone or malformed email', () => {
+    const phoneRes = DeterministicGuardrailEngine.evaluateInput("My number is 925-555-12");
+    expect(phoneRes.allowed).toBe(true);
+    expect(phoneRes.instructionOverride).toContain('CONTACT CLARIFICATION');
+    expect(phoneRes.violationReason).toBe('Malformed Contact (phone: incomplete)');
+
+    const emailRes = DeterministicGuardrailEngine.evaluateInput("My email is alice@mailinator.com");
+    expect(emailRes.allowed).toBe(true);
+    expect(emailRes.instructionOverride).toContain('CONTACT CLARIFICATION');
+    expect(emailRes.violationReason).toBe('Malformed Contact (email: disposable_domain)');
+  });
 });

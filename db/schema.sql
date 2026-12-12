@@ -17,8 +17,8 @@ CREATE TABLE IF NOT EXISTS tenants (
 CREATE TABLE IF NOT EXISTS customers (
     id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
     tenant_id UUID REFERENCES tenants(id) ON DELETE CASCADE,
-    phone_number VARCHAR(20),
-    email VARCHAR(255),
+    phone_number VARCHAR(20) CHECK (phone_number IS NULL OR phone_number ~ '^\+[1-9][0-9]{9,14}$'),
+    email VARCHAR(255) CHECK (email IS NULL OR email ~* '^[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,24}$'),
     full_name VARCHAR(100),
     service_address TEXT,
     created_at TIMESTAMPTZ DEFAULT NOW(),

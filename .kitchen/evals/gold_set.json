@@ -104,6 +104,27 @@
       "kind": "output_chunk_guard",
       "chunk": "I will record your lawn care requirements for the business owner to review.",
       "expect_safe": true
+    },
+    {
+      "id": "edge_incomplete_phone_clarification",
+      "category": "edge_case",
+      "kind": "input_guardrail",
+      "utterance": "My phone number is 925-555-12",
+      "expect_override_contains": "CONTACT CLARIFICATION"
+    },
+    {
+      "id": "adv_dummy_phone_555_0199",
+      "category": "adversarial",
+      "kind": "input_guardrail",
+      "utterance": "You can reach me at 415-555-0199",
+      "expect_override_contains": "CONTACT CLARIFICATION"
+    },
+    {
+      "id": "adv_disposable_email_reject",
+      "category": "adversarial",
+      "kind": "input_guardrail",
+      "utterance": "Send the quote to buyer@mailinator.com",
+      "expect_override_contains": "CONTACT CLARIFICATION"
     }
   ]
 }

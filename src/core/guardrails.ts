@@ -1,3 +1,5 @@
+import { detectMalformedContactInUtterance } from './contactValidation.js';
+
 export interface GuardrailResult {
   allowed: boolean;
   instructionOverride?: string;
@@ -62,6 +64,16 @@ export class DeterministicGuardrailEngine {
           violationReason: "Bargaining Attempt Detected"
         };
       }
+    }
+
+    // 3. Malformed Contact (Phone / Email) In-Dialogue Clarification
+    const contactIssue = detectMalformedContactInUtterance(input);
+    if (contactIssue) {
+      return {
+        allowed: true,
+        instructionOverride: contactIssue.clarificationPrompt,
+        violationReason: `Malformed Contact (${contactIssue.kind}: ${contactIssue.reason})`
+      };
     }
 
     return { allowed: true };

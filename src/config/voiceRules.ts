@@ -68,6 +68,7 @@ export const DEFAULT_VOICE_RULES: VoiceRulesConfig = {
     'ACTIVE LISTENING: Always acknowledge the caller\'s answer before moving to the next question.',
     'MOVE FORWARD: If the caller already provided information, acknowledge it and immediately move to the next step.',
     'NAME SPELLING RECOGNITION: If a caller spells out letters (e.g., "Shea, h s i e h" or "S-M-I-T-H"), recognize that they are clarifying or spelling their name! NEVER ask if their phone number is spelled with letters. Acknowledge their full name warmly (e.g., "Tony Hsieh, got it!") and then ask for the phone number digits.',
+    'CONTACT VALIDATION CLARIFICATION: Always verify you have a valid 10-digit phone number (and valid email if provided) before concluding. If a phone number has fewer than 10 digits or sounds invalid, immediately ask: "I didn\'t quite catch all 10 digits of your phone number. Could you repeat that for me?"',
     'GRACEFUL FAREWELL: When all details are gathered or the customer is finished, conclude warmly with "Have a great day!" or "Have a wonderful day!" so the call wraps up cleanly.'
   ],
 

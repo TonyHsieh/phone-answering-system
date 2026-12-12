@@ -10,6 +10,7 @@ import {
 } from './interfaces.js';
 import { QuoteEngine } from './quoteEngine.js';
 import { DeterministicGuardrailEngine } from './guardrails.js';
+import { validatePhoneNumber } from './contactValidation.js';
 import { buildVoiceSystemPrompt, DEFAULT_VOICE_RULES } from '../config/voiceRules.js';
 
 export interface VoicePipelineOptions {
@@ -501,6 +502,17 @@ Return valid JSON adhering to this exact format:
 
       const nameMatch = transcript.match(/(?:my name is|this is|i'm|im)\s+([A-Za-z]+(?:\s+[A-Za-z]+)?)/i);
       if (nameMatch) customerName = nameMatch[1];
+    }
+
+    // Validate & normalize extracted phone to E.164 before CRM persistence
+    const validatedExtracted = validatePhoneNumber(customerPhone);
+    if (validatedExtracted.valid && validatedExtracted.e164) {
+      customerPhone = validatedExtracted.e164;
+    } else if (this.opts.callerPhone) {
+      const validatedCaller = validatePhoneNumber(this.opts.callerPhone);
+      if (validatedCaller.valid && validatedCaller.e164) {
+        customerPhone = validatedCaller.e164;
+      }
     }
 
     // Persist or update customer in database CRM
