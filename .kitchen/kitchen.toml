@@ -28,8 +28,12 @@ extra_secret_patterns = [
 
 # Gate 3: Test files where removing more assertions than adding is blocked
 protected_tests = [
-  # "tests/test_booking_invariants.py",
-  # "tests/test_safety.py",
+  "tests/guardrails.test.ts",
+  "tests/quoteEngine.test.ts",
+  "tests/telephonyGuard.test.ts",
+  "tests/voicePipeline.test.ts",
+  "tests/postgresResilience.test.ts",
+  "tests/adapters/scheduling.test.ts",
 ]
 # Assertion regex used for protected_tests weakening check
 assertion_regex = '(assert\b|expect\()'
@@ -52,12 +56,23 @@ unit_test_cmd = "npm test"
 smoke_cmd = ""
 
 # Gate 4: Architectural boundary invariants (add as many [[guard.boundaries]] blocks as needed)
-# Example for Voice Answering & Calendaring:
-# [[guard.boundaries]]
-# name = "voice-no-direct-calendar-writes"
-# path_regex = '^src/voice/.*\.py$'
-# forbid_regex = 'calendar_client\.(create|update|delete)_event'
-# message = "src/voice/ must route calendar writes through src/calendar/booking_service.py."
+[[guard.boundaries]]
+name = "voice-no-direct-calendar-writes"
+path_regex = '^src/(core/voicePipeline|server)\.ts$'
+forbid_regex = '(GoogleCalendarScheduling|googleapis\.com/calendar)'
+message = "Voice pipeline and server routes must route calendar operations through ISchedulingService / BookingService."
+
+[[guard.boundaries]]
+name = "hexagonal-no-direct-vendor-adapters"
+path_regex = '^src/(core/voicePipeline|server)\.ts$'
+forbid_regex = "from\\s+[\"']\\.\\.?/adapters/(stt|tts|llm|db|storage|notifications|scheduling)/"
+message = "Hexagonal Fence: inject adapters via src/core/container.ts and src/core/interfaces.ts instead of importing vendor adapters directly."
+
+[[guard.boundaries]]
+name = "zone1-no-direct-postgres"
+path_regex = '^src/core/voicePipeline\.ts$'
+forbid_regex = "from\\s+[\"']pg[\"']"
+message = "Zone 1 Audio Loop Fence: voicePipeline.ts must not import pg directly; use IRepository / IQueueService."
 
 [review]
 max_atomic_diff_lines = 150
@@ -66,13 +81,15 @@ local_model = "qwen2.5-coder:7b"
 # Extra domain-specific bullet points appended to the Layer 3 reviewer system prompt
 domain_rules = [
   "Reject tests that mock core business invariants instead of exercising real fixtures.",
+  "Verify zero raw caller phone numbers, transcripts, or API secrets are logged in plain text.",
+  "Verify Zone 1 voicePipeline.ts does not add blocking DB, R2, or external HTTP calls in the audio path.",
 ]
 
 [live_qa]
 # Optional Layer 3 live/replay QA script (e.g. voice_qa.py or browser_qa.py).
 # Must accept `--report-out <path>` and write standard JSON:
 #   {"passed": bool, "score_ratio": 0.0..1.0, "summary": "...", "details": {}}
-cmd = ""
+cmd = "npx tsx .kitchen/evals/voice_qa.ts --report-out {report_out}"
 report_path = ".kitchen/evals/reports/live_qa_report.json"
 
 [scorecard]
@@ -100,8 +117,7 @@ label = "Gold-Set Scenario Evals"
 weight = 40.0
 hard_gate = true
 uses_report = true
-# Example: "python3 .kitchen/evals/run_gold_set.py --report-out {report_out}"
-cmd = ""
+cmd = "npx tsx .kitchen/evals/run_gold_set.ts --report-out {report_out}"
 
 [[scorecard.checks]]
 name = "live_qa"
