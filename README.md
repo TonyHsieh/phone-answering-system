@@ -369,14 +369,15 @@ ERR error="Unable to reach the origin service. The service may be down or it may
 # Run comprehensive API credential sanity check:
 npm run check
 
-# Run automated vitest test suite (58 unit & integration tests):
+# Run automated vitest test suite (70 unit & integration tests):
 npm test
 
 # Run automated multi-turn Phone Operator Human-ness Eval (live Claude Haiku + LLM-as-a-Judge):
-npm run eval:operator
-# Local Ollama mode (zero cloud cost) or offline deterministic mock mode:
-npm run eval:operator -- --local
-npm run eval:operator -- --mock
+# Saves full transcripts & 1-5 rubric coaching notes to .kitchen/evals/reports/operator_eval_report.json
+npm run eval:operator               # Scripted 6-persona live run
+npm run eval:operator -- --dynamic  # Unscripted AI-caller vs. AI-operator (tests flow, corrections & no-dead-air)
+npm run eval:operator -- --local    # Local Ollama mode (zero cloud cost)
+npm run eval:operator -- --mock     # Fast offline deterministic smoke check
 
 # Compile TypeScript production build:
 npm run build
