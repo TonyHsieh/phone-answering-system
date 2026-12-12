@@ -8,6 +8,7 @@
     "build": "tsc",
     "start": "node dist/server.js",
     "dev": "tsx watch --include .env src/server.ts",
+    "live": "tsx scripts/startLiveTunnel.ts",
     "check": "tsx scripts/checkApis.ts",
     "sim": "tsx scripts/simulateCall.ts",
     "eval:operator": "tsx .kitchen/evals/run_operator_eval.ts",
