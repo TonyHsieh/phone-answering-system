@@ -15,3 +15,4 @@ coverage/
 
 .kitchen/evals/reports/
 .kitchen/eval_report.json
+context/
