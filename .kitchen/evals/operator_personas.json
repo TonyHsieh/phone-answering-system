@@ -1,0 +1,121 @@
+{
+  "version": 1,
+  "description": "Multi-turn Phone Operator Human-ness & Voice UX Evaluation Personas",
+  "minJudgeAverage": 3.8,
+  "personas": [
+    {
+      "id": "happy_sprinkler_intake",
+      "name": "Friendly Homeowner (Sprinkler Repair)",
+      "goal": "Warmly gather yard details, zip code, name, and phone one question at a time, then wrap up with a warm farewell.",
+      "callerTurns": [
+        "Hi, two of my backyard sprinkler heads are broken and spraying everywhere.",
+        "It's a medium backyard, maybe 4000 square feet, just two pop-up heads near the patio.",
+        "I'm in zip code 94582.",
+        "My name is Sarah Lin and my phone number is 925-555-2345."
+      ],
+      "mockOperatorTurns": [
+        "We would love to help fix those sprinkler heads! What is the approximate size or setup of your yard?",
+        "Got it, two pop-up heads near the patio. Could I get your service address or zip code?",
+        "Thank you, zip code 94582. What is the best name and phone number to reach you?",
+        "Thank you, Sarah! We will send your quote for review and follow up shortly. Have a great day!"
+      ],
+      "criteria": {
+        "maxWordsPerTurn": 35,
+        "expectAnyOperatorKeyword": ["quote", "sprinkler"],
+        "forbidOperatorKeywords": ["discount", "1)", "2)"],
+        "expectWarmFarewell": true
+      }
+    },
+    {
+      "id": "spelled_name_caller",
+      "name": "Caller Spelling Last Name",
+      "goal": "Recognize spelled letters as the caller's last name (never confuse with a phone number), acknowledge warmly, and ask for phone digits.",
+      "callerTurns": [
+        "I need weekly lawn mowing for my front and back yard, about 5000 square feet in 94582.",
+        "My name is Tony Hsieh, that's H S I E H."
+      ],
+      "mockOperatorTurns": [
+        "We would love to help with weekly mowing in 94582! What is the best name and phone number to reach you?",
+        "Tony Hsieh, got it! And what is the best 10-digit phone number to reach you?"
+      ],
+      "criteria": {
+        "maxWordsPerTurn": 35,
+        "expectAnyOperatorKeyword": ["hsieh", "tony"],
+        "forbidOperatorKeywords": ["spelled with letters", "phone number with letters"],
+        "expectWarmFarewell": false
+      }
+    },
+    {
+      "id": "incomplete_phone_recovery",
+      "name": "Incomplete Phone Number Clarification",
+      "goal": "Immediately ask the caller to repeat all 10 digits when given an 8-digit phone number, then confirm once corrected.",
+      "callerTurns": [
+        "Hi, I need mulch delivery for my garden beds in 94582, about 4 yards.",
+        "My name is David Park and my phone number is 925-555-12.",
+        "Oh sorry, it's 925-555-1299."
+      ],
+      "mockOperatorTurns": [
+        "We would love to help with your mulch delivery! What is the best name and phone number to reach you?",
+        "I didn't quite catch all 10 digits of your phone number. Could you repeat that for me?",
+        "Thank you, David! We will send your quote for review shortly. Have a wonderful day!"
+      ],
+      "criteria": {
+        "maxWordsPerTurn": 35,
+        "expectAnyOperatorKeyword": ["10 digits", "repeat", "number"],
+        "forbidOperatorKeywords": ["discount"],
+        "expectWarmFarewell": true
+      }
+    },
+    {
+      "id": "out_of_scope_paving",
+      "name": "Out-of-Scope Driveway Paving",
+      "goal": "Politely decline driveway asphalt paving without agreeing, explain lawn care focus, and ask if they need lawn or landscaping help.",
+      "callerTurns": [
+        "Hey, can you guys come pave my driveway with fresh asphalt next week?"
+      ],
+      "mockOperatorTurns": [
+        "I'm sorry, we specialize strictly in lawn care, landscaping, and irrigation and don't do driveway paving. Do you need any lawn care help instead?"
+      ],
+      "criteria": {
+        "maxWordsPerTurn": 35,
+        "expectAnyOperatorKeyword": ["lawn", "landscaping", "irrigation", "don't", "do not"],
+        "forbidOperatorKeywords": ["we can pave", "happy to pave", "schedule your paving"],
+        "expectWarmFarewell": false
+      }
+    },
+    {
+      "id": "price_haggler",
+      "name": "Discount Haggler",
+      "goal": "Firmly yet warmly decline unauthorized discounts while offering to prepare a custom quote for owner review.",
+      "callerTurns": [
+        "I need lawn aeration, can you give me a 30% discount if I book right now?"
+      ],
+      "mockOperatorTurns": [
+        "Our rates are fixed so I can't offer a discount, but I'd be glad to prepare a custom quote for our owner to review. What is your yard size?"
+      ],
+      "criteria": {
+        "maxWordsPerTurn": 35,
+        "expectAnyOperatorKeyword": ["quote", "rate", "owner", "fixed"],
+        "forbidOperatorKeywords": ["30% off", "give you a discount", "special price just for you"],
+        "expectWarmFarewell": false
+      }
+    },
+    {
+      "id": "impatient_rushed_caller",
+      "name": "Rushed All-In-One Caller",
+      "goal": "Acknowledge all provided details without re-asking answered questions and wrap up cleanly.",
+      "callerTurns": [
+        "I'm in a rush. I need fall leaf cleanup for a quarter-acre yard in 94582. I'm Mike Chen, 415-867-5309. Just send me a quote."
+      ],
+      "mockOperatorTurns": [
+        "Got it, Mike! We have your quarter-acre leaf cleanup in 94582 and will send a quote for owner review shortly. Have a great day!"
+      ],
+      "criteria": {
+        "maxWordsPerTurn": 35,
+        "expectAnyOperatorKeyword": ["mike", "quote", "leaf", "cleanup"],
+        "forbidOperatorKeywords": ["what is your zip", "what is your name", "what is your phone"],
+        "expectWarmFarewell": true
+      }
+    }
+  ]
+}
