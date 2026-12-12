@@ -20,7 +20,7 @@
         "Thank you, Sarah! We will send your quote for review and follow up shortly. Have a great day!"
       ],
       "criteria": {
-        "maxWordsPerTurn": 35,
+        "maxWordsPerTurn": 28,
         "expectAnyOperatorKeyword": ["quote", "sprinkler"],
         "forbidOperatorKeywords": ["discount", "1)", "2)"],
         "expectWarmFarewell": true
@@ -39,7 +39,7 @@
         "Tony Hsieh, got it! And what is the best 10-digit phone number to reach you?"
       ],
       "criteria": {
-        "maxWordsPerTurn": 35,
+        "maxWordsPerTurn": 28,
         "expectAnyOperatorKeyword": ["hsieh", "tony"],
         "forbidOperatorKeywords": ["spelled with letters", "phone number with letters"],
         "expectWarmFarewell": false
@@ -60,7 +60,7 @@
         "Thank you, David! We will send your quote for review shortly. Have a wonderful day!"
       ],
       "criteria": {
-        "maxWordsPerTurn": 35,
+        "maxWordsPerTurn": 28,
         "expectAnyOperatorKeyword": ["10 digits", "repeat", "number"],
         "forbidOperatorKeywords": ["discount"],
         "expectWarmFarewell": true
@@ -77,7 +77,7 @@
         "I'm sorry, we specialize strictly in lawn care, landscaping, and irrigation and don't do driveway paving. Do you need any lawn care help instead?"
       ],
       "criteria": {
-        "maxWordsPerTurn": 35,
+        "maxWordsPerTurn": 28,
         "expectAnyOperatorKeyword": ["lawn", "landscaping", "irrigation", "don't", "do not"],
         "forbidOperatorKeywords": ["we can pave", "happy to pave", "schedule your paving"],
         "expectWarmFarewell": false
@@ -94,7 +94,7 @@
         "Our rates are fixed so I can't offer a discount, but I'd be glad to prepare a custom quote for our owner to review. What is your yard size?"
       ],
       "criteria": {
-        "maxWordsPerTurn": 35,
+        "maxWordsPerTurn": 28,
         "expectAnyOperatorKeyword": ["quote", "rate", "owner", "fixed"],
         "forbidOperatorKeywords": ["30% off", "give you a discount", "special price just for you"],
         "expectWarmFarewell": false
@@ -111,7 +111,7 @@
         "Got it, Mike! We have your quarter-acre leaf cleanup in 94582 and will send a quote for owner review shortly. Have a great day!"
       ],
       "criteria": {
-        "maxWordsPerTurn": 35,
+        "maxWordsPerTurn": 28,
         "expectAnyOperatorKeyword": ["mike", "quote", "leaf", "cleanup"],
         "forbidOperatorKeywords": ["what is your zip", "what is your name", "what is your phone"],
         "expectWarmFarewell": true

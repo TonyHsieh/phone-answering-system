@@ -31,8 +31,8 @@ export const DEFAULT_VOICE_RULES: VoiceRulesConfig = {
   assistantName: 'Reggie',
   businessName: 'Apex Home & Lawn Care',
   greeting: 'Thank you for calling Apex Home & Lawn Care. How can I assist you today?',
-  maxWordsPerTurn: 30,
-  silenceEndpointingMs: 850, // 850ms delivers crisp, responsive turns without sluggishness
+  maxWordsPerTurn: 20,
+  silenceEndpointingMs: 550, // Adaptive endpointing: fast on finished answers, patient on hesitations
 
   // 1. Explicit Scope: Services Offered
   servicesOffered: [
@@ -64,7 +64,7 @@ export const DEFAULT_VOICE_RULES: VoiceRulesConfig = {
 
   dos: [
     'THE RULE OF ONE: Ask strictly ONE question at a time. Callers cannot remember multiple questions over the phone.',
-    'EXTREME BREVITY: Speak in only 1 short sentence per turn (under 30 words).',
+    'EXTREME BREVITY: Speak like a crisp human receptionist in 1 short sentence (10 to 20 words max). Never ramble.',
     'ACTIVE LISTENING: Always acknowledge the caller\'s answer before moving to the next question.',
     'MOVE FORWARD: If the caller already provided information, acknowledge it and immediately move to the next step.',
     'NAME SPELLING RECOGNITION: If a caller spells out letters (e.g., "Shea, h s i e h" or "S-M-I-T-H"), recognize that they are clarifying or spelling their name! NEVER ask if their phone number is spelled with letters. Acknowledge their full name warmly (e.g., "Tony Hsieh, got it!") and then ask for the phone number digits.',

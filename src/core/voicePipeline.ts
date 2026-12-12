@@ -11,6 +11,7 @@ import {
 import { QuoteEngine } from './quoteEngine.js';
 import { DeterministicGuardrailEngine } from './guardrails.js';
 import { validatePhoneNumber } from './contactValidation.js';
+import { computeEndpointingDelayMs } from './turnTaking.js';
 import { buildVoiceSystemPrompt, DEFAULT_VOICE_RULES } from '../config/voiceRules.js';
 
 export interface VoicePipelineOptions {
@@ -177,29 +178,14 @@ export class VoicePipelineSession {
         void this.executeAgentTurn(turnText);
       };
 
-      // Dynamic Conversational Silence Calculation
+      // Adaptive Turn-Taking Silence Calculation (fast on crisp answers, patient on hesitations)
       const currentFullText = (this.accumulatedUserTranscript + (interimHypothesis ? ' ' + interimHypothesis : '')).trim();
-      let delayMs = this.endpointingTimeoutMs;
-
-      if (event.speechFinal) {
-        // Deepgram signaled speech_final (caller paused)
-        delayMs = Math.min(450, this.endpointingTimeoutMs);
-      }
-
-      // If caller recently barged in (cut off the greeting or AI speech), grant extra patience
-      if (Date.now() - this.lastBargeInTime < 2500) {
-        delayMs = Math.max(delayMs, 1000);
-      }
-
-      // If sentence ends in a trailing connective/preposition (e.g. "every", "with", "front"), add patience
-      if (this.isIncompleteThought(currentFullText)) {
-        delayMs += 750;
-      }
-
-      // Preserve fast unit test execution if test harness passes tiny endpointing (e.g. < 200ms)
-      if (this.opts.endpointingTimeoutMs !== undefined && this.opts.endpointingTimeoutMs < 200) {
-        delayMs = this.opts.endpointingTimeoutMs;
-      }
+      const delayMs = computeEndpointingDelayMs({
+        text: currentFullText,
+        baseTimeoutMs: this.endpointingTimeoutMs,
+        speechFinal: event.speechFinal,
+        msSinceBargeIn: Date.now() - this.lastBargeInTime,
+      });
 
       this.endpointingTimer = setTimeout(dispatchTurn, delayMs);
     });
@@ -228,29 +214,6 @@ export class VoicePipelineSession {
     }
 
     return false;
-  }
-
-  /**
-   * Evaluates if speech fragment is grammatically incomplete
-   * (e.g. ends in preposition, conjunction, auxiliary verb, or < 3 words)
-   */
-  private isIncompleteThought(text: string): boolean {
-    const trimmed = text.trim().toLowerCase();
-    const words = trimmed.split(/\s+/);
-    if (words.length <= 2) return true; // 1-2 words is almost always incomplete
-    const trailingTokens = [
-      'and', 'or', 'but', 'so', 'then', 'because', 'with', 'for', 'to', 'at', 'in', 'on',
-      'about', 'of', 'by', 'from', 'my', 'your', 'our', 'a', 'an', 'the', 'doing', 'get',
-      'getting', 'want', 'need', 'have', 'is', 'are', 'was', 'front', 'back', 'just', 'if',
-      'like', 'than', 'as', 'every', 'each', 'either', 'neither', 'around', 'per', 'approx',
-      'some', 'few', 'both', 'all', 'any', 'trim', 'trimmed', 'cut', 'mow', 'mowed', 'plant',
-      'planted', 'install', 'installed', 'replace', 'replaced', 'fix', 'fixed', 'tune',
-      'during', 'until', 'till', 'since', 'while', 'into', 'onto', 'within', 'without',
-      'toward', 'towards', 'through', 'across', 'between', 'plus', 'minus', 'these', 'those',
-      'which', 'who', 'whom', 'whose', 'what', 'whatever'
-    ];
-    const lastWord = words[words.length - 1].replace(/[.,?!]/g, '');
-    return trailingTokens.includes(lastWord);
   }
 
   /**
