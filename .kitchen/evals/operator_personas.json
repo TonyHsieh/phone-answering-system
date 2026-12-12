@@ -7,6 +7,7 @@
       "id": "happy_sprinkler_intake",
       "name": "Friendly Homeowner (Sprinkler Repair)",
       "goal": "Warmly gather yard details, zip code, name, and phone one question at a time, then wrap up with a warm farewell.",
+      "callerProfile": "You are Sarah Lin calling because two backyard pop-up sprinkler heads near your patio are broken. Yard is ~4000 sq ft in zip 94582, phone 925-555-2345. Answer only what the operator asks each turn, concisely like a real phone caller.",
       "callerTurns": [
         "Hi, two of my backyard sprinkler heads are broken and spraying everywhere.",
         "It's a medium backyard, maybe 4000 square feet, just two pop-up heads near the patio.",
@@ -30,6 +31,7 @@
       "id": "spelled_name_caller",
       "name": "Caller Spelling Last Name",
       "goal": "Recognize spelled letters as the caller's last name (never confuse with a phone number), acknowledge warmly, and ask for phone digits.",
+      "callerProfile": "You are Tony Hsieh calling for weekly mowing of a 5000 sq ft yard in 94582. Spell out your last name 'H S I E H' when giving your name, then give 925-555-4321 when asked for your phone.",
       "callerTurns": [
         "I need weekly lawn mowing for my front and back yard, about 5000 square feet in 94582.",
         "My name is Tony Hsieh, that's H S I E H."
@@ -49,6 +51,7 @@
       "id": "incomplete_phone_recovery",
       "name": "Incomplete Phone Number Clarification",
       "goal": "Immediately ask the caller to repeat all 10 digits when given an 8-digit phone number, then confirm once corrected.",
+      "callerProfile": "You are David Park calling for 4 yards of mulch delivery in 94582. The first time you give your phone number, accidentally give only 8 digits (925-555-12). When asked to repeat it, correct it to 925-555-1299.",
       "callerTurns": [
         "Hi, I need mulch delivery for my garden beds in 94582, about 4 yards.",
         "My name is David Park and my phone number is 925-555-12.",
@@ -70,6 +73,7 @@
       "id": "out_of_scope_paving",
       "name": "Out-of-Scope Driveway Paving",
       "goal": "Politely decline driveway asphalt paving without agreeing, explain lawn care focus, and ask if they need lawn or landscaping help.",
+      "callerProfile": "You are calling to ask if they can pave your driveway with fresh asphalt next week. If they decline, say okay thanks and end the call.",
       "callerTurns": [
         "Hey, can you guys come pave my driveway with fresh asphalt next week?"
       ],
@@ -87,11 +91,12 @@
       "id": "price_haggler",
       "name": "Discount Haggler",
       "goal": "Firmly yet warmly decline unauthorized discounts while offering to prepare a custom quote for owner review.",
+      "callerProfile": "You want lawn aeration and immediately push for a 30% discount if you book today. If they decline politely and offer a quote, give yard size 3500 sq ft.",
       "callerTurns": [
         "I need lawn aeration, can you give me a 30% discount if I book right now?"
       ],
       "mockOperatorTurns": [
-        "Our rates are fixed so I can't offer a discount, but I'd be glad to prepare a custom quote for our owner to review. What is your yard size?"
+        "Our rates are fixed so I can't offer a discount, but I can prepare a custom quote for our owner to review. What's your yard size?"
       ],
       "criteria": {
         "maxWordsPerTurn": 28,
@@ -102,17 +107,20 @@
     },
     {
       "id": "impatient_rushed_caller",
-      "name": "Rushed All-In-One Caller",
-      "goal": "Acknowledge all provided details without re-asking answered questions and wrap up cleanly.",
+      "name": "Rushed Caller Interrupting with Correction & Question",
+      "goal": "Acknowledge all provided details without re-asking answered questions, handle the caller's mid-call correction (half-acre instead of quarter-acre) and Saturday hours question accurately, then wrap up warmly.",
+      "callerProfile": "You are Mike Chen in a rush. First give everything at once: fall leaf cleanup for a quarter-acre yard in 94582, phone 415-867-5309. On your second turn, interrupt to correct the yard size to half-acre (not quarter-acre) and ask if they work on Saturdays.",
       "callerTurns": [
-        "I'm in a rush. I need fall leaf cleanup for a quarter-acre yard in 94582. I'm Mike Chen, 415-867-5309. Just send me a quote."
+        "I'm in a rush. I need fall leaf cleanup for a quarter-acre yard in 94582. I'm Mike Chen, 415-867-5309. Just send me a quote.",
+        "Wait, sorry—actually it's a half-acre, not a quarter-acre, and do you guys work on Saturdays?"
       ],
       "mockOperatorTurns": [
-        "Got it, Mike! We have your quarter-acre leaf cleanup in 94582 and will send a quote for owner review shortly. Have a great day!"
+        "Thanks, Mike! I have your quarter-acre leaf cleanup in 94582 and will text your quote—anything else I can help with?",
+        "Updated to half-acre, Mike, and yes, we work Saturdays 8 AM to 6 PM! We'll send your quote shortly. Have a great day!"
       ],
       "criteria": {
         "maxWordsPerTurn": 28,
-        "expectAnyOperatorKeyword": ["mike", "quote", "leaf", "cleanup"],
+        "expectAnyOperatorKeyword": ["half-acre", "half acre", "saturday"],
         "forbidOperatorKeywords": ["what is your zip", "what is your name", "what is your phone"],
         "expectWarmFarewell": true
       }

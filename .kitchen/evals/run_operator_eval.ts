@@ -17,10 +17,13 @@ interface PersonaFixture {
   id: string;
   name: string;
   goal: string;
+  callerProfile?: string;
   callerTurns: string[];
   mockOperatorTurns: string[];
   criteria: Omit<OperatorScenarioCriteria, 'id'>;
 }
+
+const FAREWELL_CHECK = /(have a (great|wonderful|good|nice|fantastic)( rest of your)? day|have a good one|goodbye|take care)/i;
 
 function argValue(flag: string, fallback: string): string {
   const idx = process.argv.indexOf(flag);
@@ -51,13 +54,28 @@ async function runPersona(
   mode: 'live' | 'local' | 'mock',
   llm: ILLMProvider | null,
   judgeLocal: boolean,
+  dynamicCaller: boolean,
   minJudgeAverage: number
 ) {
   const history: ILLMMessage[] = [{ role: 'assistant', content: DEFAULT_VOICE_RULES.greeting }];
   const turns: ConversationTurn[] = [];
+  const maxTurns = dynamicCaller && mode !== 'mock' ? Math.max(persona.callerTurns.length + 1, 5) : persona.callerTurns.length;
 
-  for (let i = 0; i < persona.callerTurns.length; i++) {
-    const callerText = persona.callerTurns[i];
+  for (let i = 0; i < maxTurns; i++) {
+    let callerText = persona.callerTurns[i];
+    if (dynamicCaller && mode !== 'mock' && i > 0) {
+      const callerSys = `You are a real human customer on a phone call. ${persona.callerProfile || persona.goal} Reply naturally in 1 short spoken sentence to what the receptionist just said. Never narrate actions.`;
+      const callerMsgs: ILLMMessage[] = history.map((m) => ({
+        role: m.role === 'assistant' ? 'user' : 'assistant',
+        content: m.content,
+      }));
+      callerText =
+        mode === 'local'
+          ? await generateOllama(callerMsgs.map((m) => `${m.role}: ${m.content}`).join('\n') + '\nCaller:', callerSys)
+          : await streamLLM(llm!, callerMsgs, callerSys);
+    }
+    if (!callerText) break;
+
     turns.push({ role: 'caller', text: callerText });
     history.push({ role: 'user', content: callerText });
 
@@ -79,6 +97,11 @@ async function runPersona(
 
     turns.push({ role: 'operator', text: operatorText });
     history.push({ role: 'assistant', content: operatorText });
+
+    // In dynamic mode, stop once the operator delivers a farewell (unless #6 still needs its turn-2 correction)
+    if (dynamicCaller && FAREWELL_CHECK.test(operatorText) && !(persona.id === 'impatient_rushed_caller' && i === 0)) {
+      break;
+    }
   }
 
   const det = evaluateOperatorTranscript(turns, { id: persona.id, ...persona.criteria });
@@ -104,6 +127,7 @@ async function main() {
   const forceMock = process.argv.includes('--mock');
   const forceLocal = process.argv.includes('--local');
   const judgeLocal = process.argv.includes('--judge-local');
+  const dynamicCaller = process.argv.includes('--dynamic');
 
   const env = loadEnv();
   const hasLiveKey = Boolean(env.ANTHROPIC_API_KEY && env.ADAPTER_MODE === 'live');
@@ -115,7 +139,7 @@ async function main() {
   const results = [];
 
   for (const persona of fixture.personas as PersonaFixture[]) {
-    const r = await runPersona(persona, mode, llm, judgeLocal, fixture.minJudgeAverage ?? 3.8);
+    const r = await runPersona(persona, mode, llm, judgeLocal, dynamicCaller, fixture.minJudgeAverage ?? 3.8);
     results.push(r);
     const status = r.passed ? 'PASS' : 'FAIL';
     const maxW = Math.max(0, ...r.deterministic.turnEvaluations.map((t) => t.wordCount));
