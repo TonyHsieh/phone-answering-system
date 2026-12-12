@@ -20,12 +20,7 @@ export class QuoteEngine {
     private readonly queue: IQueueService
   ) {}
 
-  async generateTwoTierQuote(params: {
-    tenantId: string;
-    customerId: string;
-    rawPayload: unknown;
-    laborRateHourly?: number;
-  }): Promise<Quote> {
+  async generateTwoTierQuote(params: GenerateQuoteParams): Promise<Quote> {
     // 1. Strict Zod schema compliance
     const validated: ToolQuoteData = ToolQuoteSchema.parse(params.rawPayload);
 
