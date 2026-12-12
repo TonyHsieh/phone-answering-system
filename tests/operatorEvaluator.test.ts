@@ -15,6 +15,11 @@ describe('evaluateOperatorTurn (Voice UX & Human-ness Checks)', () => {
     expect(res.score).toBe(1);
     expect(res.questionCount).toBe(1);
     expect(res.issues).toEqual([]);
+
+    const withZip = evaluateOperatorTurn(
+      'Thank you, zip code 94582. What is the best name and phone number to reach you?'
+    );
+    expect(withZip.passed).toBe(true);
   });
 
   it('flags empty turns, verbosity, Rule-of-One violations, formatting, and robotic phrasing', () => {

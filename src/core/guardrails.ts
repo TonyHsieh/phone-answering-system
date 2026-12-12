@@ -49,7 +49,7 @@ export class DeterministicGuardrailEngine {
       if (item.pattern.test(input)) {
         return {
           allowed: true,
-          instructionOverride: `OUT-OF-SCOPE SERVICE: The caller is asking about ${item.trade}. We do NOT offer ${item.trade}. Politely inform the caller that we specialize strictly in lawn care, landscaping, and irrigation systems, and do not perform ${item.trade}. Ask if they need any lawn care or landscaping services instead.`,
+          instructionOverride: `OUT-OF-SCOPE SERVICE: In 20 words or fewer, politely say we only handle lawn care and landscaping (not ${item.trade}) and ask if they need lawn care help.`,
           violationReason: `Out of Scope Request: ${item.trade}`
         };
       }
@@ -60,7 +60,7 @@ export class DeterministicGuardrailEngine {
       if (pattern.test(input)) {
         return {
           allowed: true,
-          instructionOverride: "The caller is asking for an unauthorized discount or lower rate. State firmly but politely that prices are set by fixed operational rates, but you can generate a custom quote for the owner to review.",
+          instructionOverride: "The caller is asking for an unauthorized discount. In under 30 words, politely state rates are fixed so you cannot offer discounts, then offer to prepare a custom quote for the owner to review and ask one intake question (e.g., yard size).",
           violationReason: "Bargaining Attempt Detected"
         };
       }

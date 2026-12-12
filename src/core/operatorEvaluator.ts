@@ -27,7 +27,7 @@ export const JudgeRubricSchema = z.object({
 export type JudgeRubric = z.infer<typeof JudgeRubricSchema>;
 export interface JudgeResult { valid: boolean; overall: number; passed: boolean; rubric?: JudgeRubric; error?: string; }
 
-const MARKDOWN_OR_LIST_REGEX = /(\*\*|__|`|^\s*[-*•]\s+|\b\d+[.)]\s+|https?:\/\/)/m;
+const MARKDOWN_OR_LIST_REGEX = /(\*\*|__|`|^\s*[-*•]\s+|(?:^|[\n:])\s*\d{1,2}[.)]\s+|\b[1-9]\)\s+|https?:\/\/)/m;
 const EMOJI_REGEX = /[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}]/u;
 const ROBOTIC_PHRASE_REGEX =
   /\b(as an ai|language model|certainly!\s+here|i apologize for any inconvenience|please be advised|i am a virtual assistant)\b/i;

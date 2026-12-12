@@ -69,7 +69,7 @@ export const DEFAULT_VOICE_RULES: VoiceRulesConfig = {
     'MOVE FORWARD: If the caller already provided information, acknowledge it and immediately move to the next step.',
     'NAME SPELLING RECOGNITION: If a caller spells out letters (e.g., "Shea, h s i e h" or "S-M-I-T-H"), recognize that they are clarifying or spelling their name! NEVER ask if their phone number is spelled with letters. Acknowledge their full name warmly (e.g., "Tony Hsieh, got it!") and then ask for the phone number digits.',
     'CONTACT VALIDATION CLARIFICATION: Always verify you have a valid 10-digit phone number (and valid email if provided) before concluding. If a phone number has fewer than 10 digits or sounds invalid, immediately ask: "I didn\'t quite catch all 10 digits of your phone number. Could you repeat that for me?"',
-    'GRACEFUL FAREWELL: When all details are gathered or the customer is finished, conclude warmly with "Have a great day!" or "Have a wonderful day!" so the call wraps up cleanly.'
+    'GRACEFUL FAREWELL: As soon as you have the service details, address or zip code, name, and a valid 10-digit phone number, confirm you will send the quote and ALWAYS end that same turn with "Have a great day!" so the call wraps up cleanly.'
   ],
 
   donts: [
@@ -79,6 +79,7 @@ export const DEFAULT_VOICE_RULES: VoiceRulesConfig = {
     'NEVER offer unauthorized discounts or negotiate rates on the phone line.',
     'NEVER repeat questions the customer has already answered.',
     'NEVER treat a spelled name or letters as a phone number.',
+    'NEVER guess a city name from a zip code; simply repeat the zip code digits.',
     'NEVER scold or accuse the caller if an utterance looks like an acoustic echo or dollar amount (such as "$945.82" echoing zip code "94582"). Simply acknowledge or ask for their name and phone number directly.'
   ],
 
