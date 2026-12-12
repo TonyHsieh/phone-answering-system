@@ -521,4 +521,26 @@ During live telephony testing, three critical issues were observed:
 
 ## 2026-12-12 — Section 10 Complete & Annotated Git Rollback Tags
 All Section 10 roadmap items (`10.1`–`10.4`), Operator Human-ness Eval, and P0 Voice Turn-Taking are merged to `main` and tagged for instant rollback:
-- `feature/kitchen-bootstrap` · `feature/10.1-contact-validation` · `feature/operator-humanness-eval` · `feature/10.2-sms-delivery-receipts` · `feature/p0-voice-turn-taking` · `feature/10.3-named-cloudflare-tunnel` · `feature/10.4-calendar-booking-service`
+- `feature/kitchen-bootstrap` · `feature/10.1-contact-validation` · `feature/operator-humanness-eval` · `feature/10.2-sms-delivery-receipts` · `feature/p0-voice-turn-taking` · `feature/10.3-named-cloudflare-tunnel` · `feature/10.4-calendar-booking-service` · `feature/operator-flow-and-dynamic-eval`
+
+---
+
+## Priority Next Steps — Ponytail Security, Reliability & Production Audit (`2026-12-12`)
+
+### Must Fix (Before Real Customer Traffic)
+1. **Auth & Webhook Signatures (`src/server.ts`):** Protect `/office*`, `/admin*`, and `/api/simulator/*` with Basic Auth (`ADMIN_PASSWORD` in `.env`) and verify `X-Twilio-Signature` on `/voice/incoming` and `/webhooks/twilio/sms-status` (preventing public PII exposure, AI credit abuse, and spoofed receipts).
+2. **Stored XSS in Server-Rendered Portals (`src/views/officePortal.ts`, `quoteReview.ts`, `adminPortal.ts`):** Add `escapeHtml()` and wrap all interpolated DB fields (`rawTranscript`, `serviceScope`, `fullName`, `phoneNumber`, alerts).
+3. **Complete PostgreSQL Outage Fallback (`src/adapters/db/PostgresRepository.ts`):** Wrap `findOrCreateCustomer`, `saveQuote`, `getQuoteByMagicToken`, `updateQuoteStatus`, `listQuotes`, and `listCustomers` in `this.safeQuery(..., fallbackRepo)` so DB outages never crash quote or `/office` flows.
+4. **Honest DB Health Probe (`src/server.ts:L513, L551`):** Replace hardcoded `dbConnected: true` in `/admin` and `/admin/api/status` with a real repository connectivity check.
+5. **Durable PostgreSQL Queue (`src/core/container.ts:L89`):** Implement `PostgresQueueService` backed by `queue_tasks` instead of hardcoding `MockQueueService`, preventing lost owner alerts and approved quote SMS on restart.
+6. **Live Google Calendar API & Persistent Bookings (`src/adapters/scheduling/GoogleCalendarScheduling.ts`, `src/core/bookingService.ts`):** Replace static `09:00Z`/`13:00Z`/`15:30Z` stubs with real `freeBusy.query` + `events.insert` calls and persist confirmed bookings/idempotency keys in PostgreSQL.
+
+### Should Fix
+7. **Remove Plain-Text PII Log (`src/core/voicePipeline.ts:L531`):** Log quote ID + customer UUID instead of raw `customerName` and `customerPhone`.
+8. **Quote Approval Safety (`src/server.ts:L235-259`):** Validate `adjustedTotal` (reject `NaN` / `<= 0` with HTTP 400) and guard against double-approving/double-texting an already-approved quote.
+9. **Magic Link Expiry Parity (`src/adapters/mock/MockRepository.ts:L83-90`):** Enforce `magicTokenExpiresAt > Date.now()` in `MockRepository.getQuoteByMagicToken` to match `PostgresRepository`.
+10. **Bounded Rate-Limit Map (`src/core/telephonyGuard.ts:L9, L20-38`):** Evict expired caller entries from `callRateMap` when size exceeds `1000` to prevent memory leaks under spoofed robocalls.
+11. **Remove Fake Admin Traces (`src/server.ts:L523-531`):** Replace fabricated `messageFlowLogs` on `/admin` with real recent `call_audits` / `notification_delivery_logs`.
+
+### Nice to Have
+12. **Deduplicate E.164 & Unused Interface (`ProductionNotificationService.ts:L11-17`, `quoteEngine.ts:L10-15`):** Reuse `validatePhoneNumber` from `contactValidation.ts` and use exported `GenerateQuoteParams` directly in `generateTwoTierQuote`.

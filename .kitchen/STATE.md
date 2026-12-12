@@ -36,4 +36,5 @@
 *Rule: Never exit with amnesia. Summarize state so the next session resumes immediately.*
 - **Last Active Role:** Full Section 10 Roadmap Execution & Release Tagging
 - **Current Status:** All Section 10 milestones (`10.1`–`10.4`), P0 Voice Turn-Taking, and Operator Human-ness Eval merged to `main` and annotated-tagged (`feature/*`) for instant rollback · 70/70 Vitest passing · 16/16 Gold-Set · Layer 4 Score `100.0/100` (`TRANSACT`).
-- **Rollback Tags:** `feature/kitchen-bootstrap`, `feature/10.1-contact-validation`, `feature/operator-humanness-eval`, `feature/10.2-sms-delivery-receipts`, `feature/p0-voice-turn-taking`, `feature/10.3-named-cloudflare-tunnel`, `feature/10.4-calendar-booking-service`.
+- **Immediate Next Step:** Work through **Ponytail Audit Must-Fix #1–6** in `MEMORY.md` (portal auth & Twilio signature checks, HTML escaping/XSS, full `PostgresRepository` `safeQuery` coverage, honest `dbConnected` probe, `PostgresQueueService`, and live Google Calendar API).
+- **Rollback Tags:** `feature/kitchen-bootstrap`, `feature/10.1-contact-validation`, `feature/operator-humanness-eval`, `feature/10.2-sms-delivery-receipts`, `feature/p0-voice-turn-taking`, `feature/10.3-named-cloudflare-tunnel`, `feature/10.4-calendar-booking-service`, `feature/operator-flow-and-dynamic-eval`.
