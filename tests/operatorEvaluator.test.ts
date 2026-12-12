@@ -80,6 +80,21 @@ describe('evaluateOperatorTranscript', () => {
     const empty = evaluateOperatorTranscript([{ role: 'caller', text: 'Hello?' }], { id: 'empty' });
     expect(empty.passed).toBe(false);
     expect(empty.transcriptIssues).toContain('No operator turns recorded');
+
+    const deadAir = evaluateOperatorTranscript(
+      [
+        { role: 'caller', text: 'I need mulch.' },
+        { role: 'operator', text: 'Perfect, we can help with mulch!' },
+        { role: 'caller', text: 'Hello?' },
+        { role: 'operator', text: 'Perfect, what is your zip code?' },
+        { role: 'caller', text: '94582.' },
+        { role: 'operator', text: 'Perfect, have a great day!' },
+      ],
+      { id: 'dead_air_and_repeat', expectWarmFarewell: true }
+    );
+    expect(deadAir.passed).toBe(false);
+    expect(deadAir.transcriptIssues.some((i) => i.includes('dead-air risk'))).toBe(true);
+    expect(deadAir.transcriptIssues.some((i) => i.includes('Repetitive opener "perfect"'))).toBe(true);
   });
 });
 

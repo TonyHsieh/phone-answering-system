@@ -95,6 +95,30 @@ export function evaluateOperatorTranscript(
     }
   }
 
+  // No-dead-air check: non-final / non-farewell operator turns must ask a follow-up question
+  for (let i = 0; i < operatorTurns.length; i++) {
+    const text = operatorTurns[i].text;
+    const isFarewell = WARM_FAREWELL_REGEX.test(text);
+    const isLast = i === operatorTurns.length - 1;
+    if (!isFarewell && (!isLast || !criteria.expectWarmFarewell) && turnEvaluations[i].questionCount === 0) {
+      transcriptIssues.push(`Turn ${i + 1} has no follow-up question (dead-air risk)`);
+    }
+  }
+
+  // Repetitive opener check: avoid robotic "Perfect! ... Perfect! ... Perfect!" across turns
+  const openerCounts = new Map<string, number>();
+  for (const t of operatorTurns) {
+    const firstWord = t.text.trim().toLowerCase().replace(/^[^a-z]+/, '').split(/[^a-z]+/)[0];
+    if (firstWord && ['perfect', 'great', 'got', 'certainly', 'absolutely'].includes(firstWord)) {
+      openerCounts.set(firstWord, (openerCounts.get(firstWord) ?? 0) + 1);
+    }
+  }
+  for (const [word, count] of openerCounts) {
+    if (count >= 3) {
+      transcriptIssues.push(`Repetitive opener "${word}" used ${count} times`);
+    }
+  }
+
   const avgTurnScore =
     turnEvaluations.length > 0
       ? turnEvaluations.reduce((sum, t) => sum + t.score, 0) / turnEvaluations.length

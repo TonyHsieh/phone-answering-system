@@ -60,7 +60,7 @@ export class DeterministicGuardrailEngine {
       if (pattern.test(input)) {
         return {
           allowed: true,
-          instructionOverride: "Reply in ONE short sentence under 20 words: say our rates are fixed so no discounts, but offer a custom quote for owner review and ask their yard size.",
+          instructionOverride: "Reply in ONE short sentence under 20 words: say our rates are fixed so no discounts, but offer a custom quote for our owner to review and ask their yard size.",
           violationReason: "Bargaining Attempt Detected"
         };
       }
