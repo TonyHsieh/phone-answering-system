@@ -28,6 +28,16 @@ export class PostgresRepository implements IRepository {
         ...connectionStringOrConfig
       });
     }
+    this.pool.on('error', () => {});
+  }
+
+  async isConnected(): Promise<boolean> {
+    try {
+      await this.pool.query('SELECT 1');
+      return true;
+    } catch {
+      return false;
+    }
   }
 
   private async safeQuery<T>(queryFn: () => Promise<T>, fallbackFn: () => Promise<T>): Promise<T> {
@@ -121,19 +131,38 @@ export class PostgresRepository implements IRepository {
   }
 
   async findOrCreateCustomer(tenantId: string, phone: string, name?: string): Promise<Customer> {
-    const existing = await this.pool.query(
-      `SELECT id, tenant_id, phone_number, email, full_name, service_address, created_at
-       FROM customers
-       WHERE tenant_id = $1 AND phone_number = $2 LIMIT 1`,
-      [tenantId, phone]
-    );
+    return this.safeQuery<Customer>(async () => {
+      const existing = await this.pool.query(
+        `SELECT id, tenant_id, phone_number, email, full_name, service_address, created_at
+         FROM customers
+         WHERE tenant_id = $1 AND phone_number = $2 LIMIT 1`,
+        [tenantId, phone]
+      );
 
-    if (existing.rows.length > 0) {
-      const r = existing.rows[0];
-      if (name && !r.full_name) {
-        await this.pool.query(`UPDATE customers SET full_name = $1, updated_at = NOW() WHERE id = $2`, [name, r.id]);
-        r.full_name = name;
+      if (existing.rows.length > 0) {
+        const r = existing.rows[0];
+        if (name && !r.full_name) {
+          await this.pool.query(`UPDATE customers SET full_name = $1, updated_at = NOW() WHERE id = $2`, [name, r.id]);
+          r.full_name = name;
+        }
+        return {
+          id: r.id,
+          tenantId: r.tenant_id,
+          phoneNumber: r.phone_number,
+          email: r.email,
+          fullName: r.full_name,
+          serviceAddress: r.service_address,
+          createdAt: r.created_at
+        };
       }
+
+      const inserted = await this.pool.query(
+        `INSERT INTO customers (tenant_id, phone_number, full_name)
+         VALUES ($1, $2, $3)
+         RETURNING id, tenant_id, phone_number, email, full_name, service_address, created_at`,
+        [tenantId, phone, name || 'Valued Customer']
+      );
+      const r = inserted.rows[0];
       return {
         id: r.id,
         tenantId: r.tenant_id,
@@ -143,131 +172,120 @@ export class PostgresRepository implements IRepository {
         serviceAddress: r.service_address,
         createdAt: r.created_at
       };
-    }
-
-    const inserted = await this.pool.query(
-      `INSERT INTO customers (tenant_id, phone_number, full_name)
-       VALUES ($1, $2, $3)
-       RETURNING id, tenant_id, phone_number, email, full_name, service_address, created_at`,
-      [tenantId, phone, name || 'Valued Customer']
-    );
-    const r = inserted.rows[0];
-    return {
-      id: r.id,
-      tenantId: r.tenant_id,
-      phoneNumber: r.phone_number,
-      email: r.email,
-      fullName: r.full_name,
-      serviceAddress: r.service_address,
-      createdAt: r.created_at
-    };
+    }, () => this.fallbackRepo.findOrCreateCustomer(tenantId, phone, name));
   }
 
   async saveQuote(quoteData: Omit<Quote, 'id' | 'createdAt'>): Promise<Quote> {
-    const res = await this.pool.query(
-      `INSERT INTO quotes (
-        tenant_id, customer_id, status, service_scope,
-        internal_reasoning, internal_cost_estimate,
-        customer_line_items, total_quoted_price,
-        magic_token, magic_token_expires_at
-      ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)
-      RETURNING id, tenant_id, customer_id, status, service_scope,
-                internal_reasoning, internal_cost_estimate,
-                customer_line_items, total_quoted_price,
-                magic_token, magic_token_expires_at, created_at`,
-      [
-        quoteData.tenantId,
-        quoteData.customerId,
-        quoteData.status,
-        quoteData.serviceScope,
-        JSON.stringify(quoteData.internalReasoning),
-        quoteData.internalCostEstimate,
-        JSON.stringify(quoteData.customerLineItems),
-        quoteData.totalQuotedPrice,
-        quoteData.magicToken,
-        quoteData.magicTokenExpiresAt
-      ]
-    );
+    return this.safeQuery<Quote>(async () => {
+      const res = await this.pool.query(
+        `INSERT INTO quotes (
+          tenant_id, customer_id, status, service_scope,
+          internal_reasoning, internal_cost_estimate,
+          customer_line_items, total_quoted_price,
+          magic_token, magic_token_expires_at
+        ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)
+        RETURNING id, tenant_id, customer_id, status, service_scope,
+                  internal_reasoning, internal_cost_estimate,
+                  customer_line_items, total_quoted_price,
+                  magic_token, magic_token_expires_at, created_at`,
+        [
+          quoteData.tenantId,
+          quoteData.customerId,
+          quoteData.status,
+          quoteData.serviceScope,
+          JSON.stringify(quoteData.internalReasoning),
+          quoteData.internalCostEstimate,
+          JSON.stringify(quoteData.customerLineItems),
+          quoteData.totalQuotedPrice,
+          quoteData.magicToken,
+          quoteData.magicTokenExpiresAt
+        ]
+      );
 
-    const r = res.rows[0];
-    return {
-      id: r.id,
-      tenantId: r.tenant_id,
-      customerId: r.customer_id,
-      status: r.status,
-      serviceScope: r.service_scope,
-      internalReasoning: r.internal_reasoning,
-      internalCostEstimate: parseFloat(r.internal_cost_estimate),
-      customerLineItems: r.customer_line_items,
-      totalQuotedPrice: parseFloat(r.total_quoted_price),
-      magicToken: r.magic_token,
-      magicTokenExpiresAt: r.magic_token_expires_at,
-      createdAt: r.created_at
-    };
+      const r = res.rows[0];
+      return {
+        id: r.id,
+        tenantId: r.tenant_id,
+        customerId: r.customer_id,
+        status: r.status,
+        serviceScope: r.service_scope,
+        internalReasoning: r.internal_reasoning,
+        internalCostEstimate: parseFloat(r.internal_cost_estimate),
+        customerLineItems: r.customer_line_items,
+        totalQuotedPrice: parseFloat(r.total_quoted_price),
+        magicToken: r.magic_token,
+        magicTokenExpiresAt: r.magic_token_expires_at,
+        createdAt: r.created_at
+      };
+    }, () => this.fallbackRepo.saveQuote(quoteData));
   }
 
   async getQuoteByMagicToken(token: string): Promise<Quote | null> {
-    const res = await this.pool.query(
-      `SELECT id, tenant_id, customer_id, status, service_scope,
-              internal_reasoning, internal_cost_estimate,
-              customer_line_items, total_quoted_price,
-              magic_token, magic_token_expires_at, created_at
-       FROM quotes
-       WHERE magic_token = $1 AND magic_token_expires_at > NOW() LIMIT 1`,
-      [token]
-    );
-    if (res.rows.length === 0) return null;
-    const r = res.rows[0];
-    return {
-      id: r.id,
-      tenantId: r.tenant_id,
-      customerId: r.customer_id,
-      status: r.status,
-      serviceScope: r.service_scope,
-      internalReasoning: r.internal_reasoning,
-      internalCostEstimate: parseFloat(r.internal_cost_estimate),
-      customerLineItems: r.customer_line_items,
-      totalQuotedPrice: parseFloat(r.total_quoted_price),
-      magicToken: r.magic_token,
-      magicTokenExpiresAt: r.magic_token_expires_at,
-      createdAt: r.created_at
-    };
+    return this.safeQuery<Quote | null>(async () => {
+      const res = await this.pool.query(
+        `SELECT id, tenant_id, customer_id, status, service_scope,
+                internal_reasoning, internal_cost_estimate,
+                customer_line_items, total_quoted_price,
+                magic_token, magic_token_expires_at, created_at
+         FROM quotes
+         WHERE magic_token = $1 AND magic_token_expires_at > NOW() LIMIT 1`,
+        [token]
+      );
+      if (res.rows.length === 0) return null;
+      const r = res.rows[0];
+      return {
+        id: r.id,
+        tenantId: r.tenant_id,
+        customerId: r.customer_id,
+        status: r.status,
+        serviceScope: r.service_scope,
+        internalReasoning: r.internal_reasoning,
+        internalCostEstimate: parseFloat(r.internal_cost_estimate),
+        customerLineItems: r.customer_line_items,
+        totalQuotedPrice: parseFloat(r.total_quoted_price),
+        magicToken: r.magic_token,
+        magicTokenExpiresAt: r.magic_token_expires_at,
+        createdAt: r.created_at
+      };
+    }, () => this.fallbackRepo.getQuoteByMagicToken(token));
   }
 
   async updateQuoteStatus(id: string, status: Quote['status'], updatedTotal?: number): Promise<Quote> {
-    let query = `UPDATE quotes SET status = $1, updated_at = NOW()`;
-    const params: any[] = [status];
+    return this.safeQuery<Quote>(async () => {
+      let query = `UPDATE quotes SET status = $1, updated_at = NOW()`;
+      const params: any[] = [status];
 
-    if (updatedTotal !== undefined) {
-      query += `, total_quoted_price = $2 WHERE id = $3`;
-      params.push(updatedTotal, id);
-    } else {
-      query += ` WHERE id = $2`;
-      params.push(id);
-    }
+      if (updatedTotal !== undefined) {
+        query += `, total_quoted_price = $2 WHERE id = $3`;
+        params.push(updatedTotal, id);
+      } else {
+        query += ` WHERE id = $2`;
+        params.push(id);
+      }
 
-    query += ` RETURNING id, tenant_id, customer_id, status, service_scope,
-                         internal_reasoning, internal_cost_estimate,
-                         customer_line_items, total_quoted_price,
-                         magic_token, magic_token_expires_at, created_at`;
+      query += ` RETURNING id, tenant_id, customer_id, status, service_scope,
+                           internal_reasoning, internal_cost_estimate,
+                           customer_line_items, total_quoted_price,
+                           magic_token, magic_token_expires_at, created_at`;
 
-    const res = await this.pool.query(query, params);
-    if (res.rows.length === 0) throw new Error(`Quote not found: ${id}`);
-    const r = res.rows[0];
-    return {
-      id: r.id,
-      tenantId: r.tenant_id,
-      customerId: r.customer_id,
-      status: r.status,
-      serviceScope: r.service_scope,
-      internalReasoning: r.internal_reasoning,
-      internalCostEstimate: parseFloat(r.internal_cost_estimate),
-      customerLineItems: r.customer_line_items,
-      totalQuotedPrice: parseFloat(r.total_quoted_price),
-      magicToken: r.magic_token,
-      magicTokenExpiresAt: r.magic_token_expires_at,
-      createdAt: r.created_at
-    };
+      const res = await this.pool.query(query, params);
+      if (res.rows.length === 0) throw new Error(`Quote not found: ${id}`);
+      const r = res.rows[0];
+      return {
+        id: r.id,
+        tenantId: r.tenant_id,
+        customerId: r.customer_id,
+        status: r.status,
+        serviceScope: r.service_scope,
+        internalReasoning: r.internal_reasoning,
+        internalCostEstimate: parseFloat(r.internal_cost_estimate),
+        customerLineItems: r.customer_line_items,
+        totalQuotedPrice: parseFloat(r.total_quoted_price),
+        magicToken: r.magic_token,
+        magicTokenExpiresAt: r.magic_token_expires_at,
+        createdAt: r.created_at
+      };
+    }, () => this.fallbackRepo.updateQuoteStatus(id, status, updatedTotal));
   }
 
   async saveCallAudit(auditData: Omit<CallAudit, 'id' | 'createdAt'>): Promise<CallAudit> {
@@ -328,47 +346,51 @@ export class PostgresRepository implements IRepository {
   }
 
   async listQuotes(limit = 50): Promise<Quote[]> {
-    const res = await this.pool.query(
-      `SELECT id, tenant_id, customer_id, status, service_scope,
-              internal_reasoning, internal_cost_estimate,
-              customer_line_items, total_quoted_price,
-              magic_token, magic_token_expires_at, created_at
-       FROM quotes
-       ORDER BY created_at DESC LIMIT $1`,
-      [limit]
-    );
-    return res.rows.map((r) => ({
-      id: r.id,
-      tenantId: r.tenant_id,
-      customerId: r.customer_id,
-      status: r.status,
-      serviceScope: r.service_scope,
-      internalReasoning: r.internal_reasoning,
-      internalCostEstimate: parseFloat(r.internal_cost_estimate),
-      customerLineItems: r.customer_line_items,
-      totalQuotedPrice: parseFloat(r.total_quoted_price),
-      magicToken: r.magic_token,
-      magicTokenExpiresAt: r.magic_token_expires_at,
-      createdAt: r.created_at
-    }));
+    return this.safeQuery<Quote[]>(async () => {
+      const res = await this.pool.query(
+        `SELECT id, tenant_id, customer_id, status, service_scope,
+                internal_reasoning, internal_cost_estimate,
+                customer_line_items, total_quoted_price,
+                magic_token, magic_token_expires_at, created_at
+         FROM quotes
+         ORDER BY created_at DESC LIMIT $1`,
+        [limit]
+      );
+      return res.rows.map((r) => ({
+        id: r.id,
+        tenantId: r.tenant_id,
+        customerId: r.customer_id,
+        status: r.status,
+        serviceScope: r.service_scope,
+        internalReasoning: r.internal_reasoning,
+        internalCostEstimate: parseFloat(r.internal_cost_estimate),
+        customerLineItems: r.customer_line_items,
+        totalQuotedPrice: parseFloat(r.total_quoted_price),
+        magicToken: r.magic_token,
+        magicTokenExpiresAt: r.magic_token_expires_at,
+        createdAt: r.created_at
+      }));
+    }, () => this.fallbackRepo.listQuotes(limit));
   }
 
   async listCustomers(limit = 50): Promise<Customer[]> {
-    const res = await this.pool.query(
-      `SELECT id, tenant_id, phone_number, email, full_name, service_address, created_at
-       FROM customers
-       ORDER BY created_at DESC LIMIT $1`,
-      [limit]
-    );
-    return res.rows.map((r) => ({
-      id: r.id,
-      tenantId: r.tenant_id,
-      phoneNumber: r.phone_number,
-      email: r.email,
-      fullName: r.full_name,
-      serviceAddress: r.service_address,
-      createdAt: r.created_at
-    }));
+    return this.safeQuery<Customer[]>(async () => {
+      const res = await this.pool.query(
+        `SELECT id, tenant_id, phone_number, email, full_name, service_address, created_at
+         FROM customers
+         ORDER BY created_at DESC LIMIT $1`,
+        [limit]
+      );
+      return res.rows.map((r) => ({
+        id: r.id,
+        tenantId: r.tenant_id,
+        phoneNumber: r.phone_number,
+        email: r.email,
+        fullName: r.full_name,
+        serviceAddress: r.service_address,
+        createdAt: r.created_at
+      }));
+    }, () => this.fallbackRepo.listCustomers(limit));
   }
 
   async recordDeliveryReceipt(
