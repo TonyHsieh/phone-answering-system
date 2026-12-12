@@ -30,15 +30,32 @@ function argValue(flag: string, fallback: string): string {
   return idx !== -1 && process.argv[idx + 1] ? process.argv[idx + 1] : fallback;
 }
 
-async function generateOllama(prompt: string, systemPrompt: string, model = 'qwen2.5-coder:7b'): Promise<string> {
-  const res = await fetch('http://127.0.0.1:11434/api/generate', {
+async function generateLocalLLM(prompt: string, systemPrompt: string): Promise<string> {
+  const endpoint = process.env.LOCAL_LLM_ENDPOINT || 'http://127.0.0.1:8080/v1/chat/completions';
+  const model = process.env.LOCAL_MODEL || 'qwen4-local';
+  const isOpenAIChat = endpoint.replace(/\/+$/, '').endsWith('/chat/completions');
+  const body = isOpenAIChat
+    ? {
+        model,
+        messages: [
+          { role: 'system', content: systemPrompt },
+          { role: 'user', content: prompt },
+        ],
+        temperature: 0.2,
+        stream: false,
+        chat_template_kwargs: { enable_thinking: false },
+      }
+    : { model, system: systemPrompt, prompt, stream: false, options: { temperature: 0.2 } };
+
+  const res = await fetch(endpoint, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ model, system: systemPrompt, prompt, stream: false, options: { temperature: 0.2 } }),
+    body: JSON.stringify(body),
   });
-  if (!res.ok) throw new Error(`Ollama error (${res.status}): ${await res.text()}`);
-  const data = (await res.json()) as { response?: string };
-  return (data.response ?? '').trim();
+  if (!res.ok) throw new Error(`Local LLM error (${res.status}): ${await res.text()}`);
+  const data = (await res.json()) as any;
+  const content = isOpenAIChat ? data.choices?.[0]?.message?.content : data.response;
+  return String(content ?? '').trim();
 }
 
 async function streamLLM(llm: ILLMProvider, messages: ILLMMessage[], systemPrompt: string): Promise<string> {
@@ -71,7 +88,7 @@ async function runPersona(
       }));
       callerText =
         mode === 'local'
-          ? await generateOllama(callerMsgs.map((m) => `${m.role}: ${m.content}`).join('\n') + '\nCaller:', callerSys)
+          ? await generateLocalLLM(callerMsgs.map((m) => `${m.role}: ${m.content}`).join('\n') + '\nCaller:', callerSys)
           : await streamLLM(llm!, callerMsgs, callerSys);
     }
     if (!callerText) break;
@@ -90,7 +107,7 @@ async function runPersona(
       operatorText = persona.mockOperatorTurns[i] ?? 'Have a great day!';
     } else if (mode === 'local') {
       const convo = history.map((m) => `${m.role === 'user' ? 'Caller' : 'Operator'}: ${m.content}`).join('\n');
-      operatorText = await generateOllama(`${convo}\nOperator:`, systemPrompt);
+      operatorText = await generateLocalLLM(`${convo}\nOperator:`, systemPrompt);
     } else if (llm) {
       operatorText = await streamLLM(llm, history, systemPrompt);
     }
@@ -112,7 +129,7 @@ async function runPersona(
     const judgeSys = 'You are a strict telephone operator QA judge. Output ONLY valid JSON.';
     const rawJudge =
       judgeLocal || mode === 'local'
-        ? await generateOllama(judgePrompt, judgeSys)
+        ? await generateLocalLLM(judgePrompt, judgeSys)
         : await streamLLM(llm!, [{ role: 'user', content: judgePrompt }], judgeSys);
     judge = parseJudgeScore(rawJudge, minJudgeAverage);
   }

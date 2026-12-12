@@ -75,9 +75,11 @@ forbid_regex = "from\\s+[\"']pg[\"']"
 message = "Zone 1 Audio Loop Fence: voicePipeline.ts must not import pg directly; use IRepository / IQueueService."
 
 [review]
-max_atomic_diff_lines = 150
-ollama_endpoint = "http://localhost:11434/api/generate"
-local_model = "qwen2.5-coder:7b"
+max_atomic_diff_lines = 300
+review_endpoint = "http://127.0.0.1:8080/v1/chat/completions"
+local_model = "qwen4-local"
+enable_thinking = false
+timeout_seconds = 300
 # Extra domain-specific bullet points appended to the Layer 3 reviewer system prompt
 domain_rules = [
   "Reject tests that mock core business invariants instead of exercising real fixtures.",
