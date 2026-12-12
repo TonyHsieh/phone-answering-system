@@ -11,7 +11,7 @@
 
 ## 2. Active Task Checklist (Section 10 Roadmap)
 - [x] **Bootstrap:** Vendor Software Kitchen (`v0.1.0`), author `AGENTS.md`, wire `[[guard.boundaries]]`, `protected_tests`, Layer 4 Gold-Set Evals (`12/12`), and Layer 3 Voice QA (`7/7`, p95 TTFB `8ms`).
-- [ ] **10.1 (`feat/contact-validation`):** Phone & Email mathematical validation (NANP/E.164 validator + in-dialogue clarification rule in `voiceRules.ts` / `voicePipeline.ts`) + unit & gold-set tests.
+- [x] **10.1 (`feat/contact-validation`):** Phone & Email mathematical validation (NANP/E.164 + RFC 5322 + disposable domain blocklist, in-dialogue clarification rule in `voiceRules.ts` / `guardrails.ts` / `voicePipeline.ts`, PostgreSQL `CHECK` constraints in `db/schema.sql`) + 12 new unit tests & 3 new gold-set evals (`15/15`).
 - [ ] **10.2 (`feat/sms-delivery-receipts`):** Twilio SMS/Email delivery status webhook receipts + status badges on `/office` dashboard.
 - [ ] **10.3 (`feat/named-cloudflare-tunnel`):** Persistent Named Cloudflare Tunnel configuration/docs (eliminating Quick Tunnel webhook resets).
 - [ ] **10.4 (`feat/calendar-booking-service`):** Atomic `BookingService` over `ISchedulingService` (conflict check, idempotency key, TZ-aware ISO-8601 & DST tests, explicit caller confirmation, dynamic slot urgency in customer quote SMS).
@@ -22,11 +22,12 @@
 | Run / Scenario | Subsystem | Failure Mode / Observed Behavior | Status |
 | :--- | :--- | :--- | :--- |
 | `2026-12-11` Layer 4 Baseline | Full Harness (L2–L4) | `96.0/100` (`TRANSACT`): 38/38 Vitest, 12/12 Gold-Set, 7/7 Voice QA (p95 TTFB `8ms`), `ESCALATE` on 675-line infra setup | Passed |
+| `2026-12-11` 10.1 Contact Validation | `feat/contact-validation` | `100.0/100` (`TRANSACT`): 50/50 Vitest, 15/15 Gold-Set, 7/7 Voice QA (p95 TTFB `9ms`) across 3 atomic commits (`<= 142` lines) | Passed |
 
 ---
 
 ## 4. Colleague Handoff Notes (Session Closure)
 *Rule: Never exit with amnesia. Summarize state so the next session resumes immediately.*
-- **Last Active Role:** Harness Bootstrap & Engineering Setup
-- **Current Status:** `main @ 633d353` · 38/38 Vitest passing · Layer 4 Score `96.0/100` (`TRANSACT`) · Harness fully wired (`AGENTS.md`, `kitchen.toml`, `gold_set.json`, `run_gold_set.ts`, `voice_qa.ts`).
-- **Immediate Next Step:** Cut `git checkout -b feat/contact-validation` for **10.1** (NANP/E.164 & email validation + tests), keeping commits atomic (`<= 150` diff lines) and running `python3 .kitchen/core/orchestrator.py --check-only` before merging into `main`.
+- **Last Active Role:** Feature Engineering (Section 10.1 Contact Validation)
+- **Current Status:** `feat/contact-validation` ready to merge into `main` · 50/50 Vitest passing · 15/15 Gold-Set · Layer 4 Score `100.0/100` (`TRANSACT`).
+- **Immediate Next Step:** Merge `feat/contact-validation` into `main` and cut `git checkout -b feat/sms-delivery-receipts` for **10.2** (Twilio SMS/Email delivery status webhooks + `/office` status badges).
