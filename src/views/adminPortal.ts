@@ -161,7 +161,7 @@ export function renderAdminPortalHtml(params: {
         <span style="font-size:0.75rem; color:var(--primary); font-weight:normal;">Dual-Loop Active</span>
       </div>
       <div style="max-height:360px; overflow-y:auto; padding-right:0.5rem;">
-        ${messageFlowLogs.map(l => `
+        ${messageFlowLogs.length === 0 ? '<p style="color:var(--muted); font-size:0.85rem;">No recent message flow events recorded yet.</p>' : messageFlowLogs.map(l => `
           <div class="flow-step">
             <span class="flow-time">${escapeHtml(l.timestamp)}</span>
             <span class="flow-name">${escapeHtml(l.step)}</span>

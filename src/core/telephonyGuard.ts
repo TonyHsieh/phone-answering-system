@@ -19,6 +19,17 @@ export class TelephonyGuard {
 
   enforceTelephonyLimits(incomingCallerId: string, publicDomain: string): TelephonyGuardDecision {
     const now = Date.now();
+    if (this.callRateMap.size > 1000) {
+      for (const [callerId, timestamps] of this.callRateMap.entries()) {
+        const active = timestamps.filter(ts => now - ts < this.windowMs);
+        if (active.length === 0) {
+          this.callRateMap.delete(callerId);
+        } else {
+          this.callRateMap.set(callerId, active);
+        }
+      }
+    }
+
     const callerHistory = this.callRateMap.get(incomingCallerId) || [];
     
     // Purge records older than the sliding window
@@ -48,6 +59,10 @@ export class TelephonyGuard {
   <Hangup/>
 </Response>`
     };
+  }
+
+  get trackedCallerCount(): number {
+    return this.callRateMap.size;
   }
 
   reset(): void {

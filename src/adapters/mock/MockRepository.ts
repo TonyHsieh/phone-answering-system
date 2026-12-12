@@ -84,7 +84,7 @@ export class MockRepository implements IRepository {
 
   async getQuoteByMagicToken(token: string): Promise<Quote | null> {
     for (const quote of this.quotes.values()) {
-      if (quote.magicToken === token) {
+      if (quote.magicToken === token && quote.magicTokenExpiresAt.getTime() > Date.now()) {
         return quote;
       }
     }

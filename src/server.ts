@@ -283,11 +283,28 @@ export async function buildServer(
       return;
     }
 
+    if (quote.status !== 'pending_owner_approval') {
+      reply.status(409).type('text/html').send('<h1>409 Conflict: Quote has already been processed</h1>');
+      return;
+    }
+
+    const rawAdjusted = body.adjustedTotal !== undefined && body.adjustedTotal !== null
+      ? String(body.adjustedTotal).trim()
+      : '';
+    let adjustedTotal: number | undefined;
+    if (rawAdjusted !== '') {
+      const parsed = Number(rawAdjusted);
+      if (Number.isNaN(parsed) || !Number.isFinite(parsed) || parsed <= 0) {
+        reply.status(400).type('text/html').send('<h1>400 Invalid adjustedTotal: must be a finite positive number</h1>');
+        return;
+      }
+      adjustedTotal = parsed;
+    }
+
     const tenant = (await container.repo.getTenantByPhoneNumber('+15551234567')) || (await container.repo.ensureDefaultTenant());
 
     let updatedQuote = quote;
     if (body.action === 'approve') {
-      const adjustedTotal = body.adjustedTotal ? parseFloat(body.adjustedTotal) : undefined;
       updatedQuote = await container.repo.updateQuoteStatus(quote.id, 'approved', adjustedTotal);
       
       // Look up customer phone and name for personalized SMS dispatch
@@ -556,9 +573,10 @@ export async function buildServer(
     const dbConnected = await probeDbConnected();
     const tenant = await container.repo.ensureDefaultTenant();
 
-    const [audits, tasks] = await Promise.all([
+    const [audits, tasks, deliveryReceipts] = await Promise.all([
       container.repo.listRecentCalls(50),
-      container.queue.listTasks(50)
+      container.queue.listTasks(50),
+      container.repo.listDeliveryReceipts(50)
     ]);
 
     const pendingCount = tasks.filter((t) => t.status === 'pending').length;
@@ -578,14 +596,19 @@ export async function buildServer(
       failedTasksCount: failedCount
     };
 
-    const now = new Date();
-    const messageFlowLogs = [
-      { timestamp: new Date(now.getTime() - 4000).toISOString().slice(11, 19), step: 'Twilio Ingress', detail: 'WebSocket bi-directional 8kHz μ-law stream handshake connected', status: 'ok' as const },
-      { timestamp: new Date(now.getTime() - 3200).toISOString().slice(11, 19), step: 'Deepgram STT', detail: 'Streaming raw binary μ-law frame -> final transcript emitted', status: 'ok' as const },
-      { timestamp: new Date(now.getTime() - 3100).toISOString().slice(11, 19), step: 'Guardrail Engine', detail: 'Pre-flight bargaining evaluation clean; 0 forbidden tokens matched', status: 'ok' as const },
-      { timestamp: new Date(now.getTime() - 2500).toISOString().slice(11, 19), step: 'Claude 3.5 Haiku', detail: 'Token streaming initiated; clause punctuation delimiter triggered', status: 'ok' as const },
-      { timestamp: new Date(now.getTime() - 2400).toISOString().slice(11, 19), step: 'In-Flight Guard', detail: 'Output regex gatekeeper validated chunk; safe to synthesize', status: 'ok' as const },
-      { timestamp: new Date(now.getTime() - 1900).toISOString().slice(11, 19), step: 'Cartesia TTS', detail: 'First audio packet received in 84ms; routed to caller ear', status: 'ok' as const }
+    const messageFlowLogs: Array<{ timestamp: string; step: string; detail: string; status: 'ok' | 'warn' | 'error' }> = [
+      ...audits.slice(0, 10).map((a) => ({
+        timestamp: (a.createdAt ? new Date(a.createdAt) : new Date()).toISOString().slice(11, 19),
+        step: 'Call Audit',
+        detail: `Call ${a.twilioCallSid} (${a.durationSeconds}s, ${a.guardrailViolations?.length ?? 0} guardrail flags)`,
+        status: (a.guardrailViolations && a.guardrailViolations.length > 0 ? 'warn' : 'ok') as 'ok' | 'warn' | 'error'
+      })),
+      ...deliveryReceipts.slice(0, 10).map((d) => ({
+        timestamp: (d.updatedAt ? new Date(d.updatedAt) : new Date()).toISOString().slice(11, 19),
+        step: `Delivery (${d.channel.toUpperCase()})`,
+        detail: `Message ${d.providerMessageId}: ${d.status}${d.errorCode ? ` (${d.errorCode})` : ''}`,
+        status: (d.status === 'failed' || d.status === 'bounced' ? 'error' : d.status === 'queued' ? 'warn' : 'ok') as 'ok' | 'warn' | 'error'
+      }))
     ];
 
     const html = renderAdminPortalHtml({
