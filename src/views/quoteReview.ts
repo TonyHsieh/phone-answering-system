@@ -1,4 +1,5 @@
 import { Quote, Tenant } from '../core/interfaces.js';
+import { escapeHtml } from './htmlEscape.js';
 
 export function renderQuoteReviewHtml(quote: Quote, tenant: Tenant, error?: string, success?: string): string {
   const isApproved = quote.status === 'approved';
@@ -10,7 +11,7 @@ export function renderQuoteReviewHtml(quote: Quote, tenant: Tenant, error?: stri
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Quote Review | ${tenant.businessName}</title>
+  <title>Quote Review | ${escapeHtml(tenant.businessName)}</title>
   <style>
     :root {
       --bg: #090d16;
@@ -72,14 +73,14 @@ export function renderQuoteReviewHtml(quote: Quote, tenant: Tenant, error?: stri
 
     <div class="header">
       <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:0.5rem;">
-        <h1 style="font-size:1.4rem; color:var(--text);">${tenant.businessName}</h1>
-        <span class="badge ${isApproved ? 'badge-approved' : 'badge-pending'}">${quote.status.replace(/_/g, ' ')}</span>
+        <h1 style="font-size:1.4rem; color:var(--text);">${escapeHtml(tenant.businessName)}</h1>
+        <span class="badge ${isApproved ? 'badge-approved' : 'badge-pending'}">${escapeHtml(quote.status.replace(/_/g, ' '))}</span>
       </div>
-      <p style="color:var(--muted); font-size:0.88rem;">Scope: ${quote.serviceScope}</p>
+      <p style="color:var(--muted); font-size:0.88rem;">Scope: ${escapeHtml(quote.serviceScope)}</p>
     </div>
 
-    ${success ? `<div class="alert alert-success">${success}</div>` : ''}
-    ${error ? `<div class="alert alert-error">${error}</div>` : ''}
+    ${success ? `<div class="alert alert-success">${escapeHtml(success)}</div>` : ''}
+    ${error ? `<div class="alert alert-error">${escapeHtml(error)}</div>` : ''}
 
     <!-- TIER 1: Confidential Owner Reasoning -->
     <div class="tier-box">
@@ -89,11 +90,11 @@ export function renderQuoteReviewHtml(quote: Quote, tenant: Tenant, error?: stri
       </div>
       <div class="metric-row">
         <span style="color:var(--muted);">Service Type:</span>
-        <span>${reasoning.serviceType || 'Standard Service'}</span>
+        <span>${escapeHtml(reasoning.serviceType || 'Standard Service')}</span>
       </div>
       <div class="metric-row">
         <span style="color:var(--muted);">Estimated Labor:</span>
-        <span>${reasoning.laborHours || 0} hrs @ $${reasoning.laborRateHourly || 95}/hr</span>
+        <span>${escapeHtml(reasoning.laborHours || 0)} hrs @ $${escapeHtml(reasoning.laborRateHourly || 95)}/hr</span>
       </div>
       <div class="metric-row">
         <span style="color:var(--muted);">Estimated Materials:</span>
@@ -101,11 +102,11 @@ export function renderQuoteReviewHtml(quote: Quote, tenant: Tenant, error?: stri
       </div>
       <div class="metric-row">
         <span style="color:var(--muted);">Risk Multiplier:</span>
-        <span>${reasoning.riskMultiplier || 1.0}x</span>
+        <span>${escapeHtml(reasoning.riskMultiplier || 1.0)}x</span>
       </div>
       <div class="metric-row" style="margin-top:0.4rem; padding-top:0.4rem; border-top:1px dashed var(--border);">
         <span style="color:var(--muted);">Reasoning Justification:</span>
-        <span style="text-align:right; max-width:60%; font-size:0.85rem; color:#cbd5e1;">${reasoning.justification || 'Standard operational pricing'}</span>
+        <span style="text-align:right; max-width:60%; font-size:0.85rem; color:#cbd5e1;">${escapeHtml(reasoning.justification || 'Standard operational pricing')}</span>
       </div>
     </div>
 
@@ -119,7 +120,7 @@ export function renderQuoteReviewHtml(quote: Quote, tenant: Tenant, error?: stri
           <tbody>
             ${(quote.customerLineItems || []).map(item => `
               <tr>
-                <td><strong>${item.title}</strong><br><span style="font-size:0.8rem; color:var(--muted);">${item.description}</span></td>
+                <td><strong>${escapeHtml(item.title)}</strong><br><span style="font-size:0.8rem; color:var(--muted);">${escapeHtml(item.description)}</span></td>
                 <td>$${Number(item.amount).toFixed(2)}</td>
               </tr>
             `).join('')}
@@ -135,7 +136,7 @@ export function renderQuoteReviewHtml(quote: Quote, tenant: Tenant, error?: stri
     <!-- Actions -->
     ${isPending ? `
       <form method="POST" action="/quotes/review/action">
-        <input type="hidden" name="token" value="${quote.magicToken}">
+        <input type="hidden" name="token" value="${escapeHtml(quote.magicToken)}">
         <div class="input-group">
           <label for="adjustedTotal">Override Total Quoted Price (Optional):</label>
           <input type="number" step="0.01" id="adjustedTotal" name="adjustedTotal" value="${Number(quote.totalQuotedPrice).toFixed(2)}">
@@ -148,7 +149,7 @@ export function renderQuoteReviewHtml(quote: Quote, tenant: Tenant, error?: stri
     ` : `
       <div style="text-align:center; padding:1.5rem; background:rgba(52, 211, 153, 0.08); border:1px solid rgba(52, 211, 153, 0.25); border-radius:8px; margin-top:1.25rem;">
         <div style="color:var(--success); font-weight:700; font-size:1.1rem; margin-bottom:0.35rem;">
-          ✓ Quote ${quote.status.replace(/_/g, ' ')}
+          ✓ Quote ${escapeHtml(quote.status.replace(/_/g, ' '))}
         </div>
         <p style="color:var(--muted); font-size:0.88rem; margin-bottom:1.25rem;">
           The customer notification has been enqueued in the dispatch pipeline.

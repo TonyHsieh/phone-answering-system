@@ -1,4 +1,5 @@
 import { CallAudit, QueueTask, Tenant } from '../core/interfaces.js';
+import { escapeHtml } from './htmlEscape.js';
 
 export interface SystemStatusData {
   adapterMode: string;
@@ -30,7 +31,7 @@ export function renderAdminPortalHtml(params: {
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Administrator Control Plane & Audit | ${tenant.businessName}</title>
+  <title>Administrator Control Plane & Audit | ${escapeHtml(tenant.businessName)}</title>
   <style>
     :root {
       --bg: #030712;
@@ -84,7 +85,7 @@ export function renderAdminPortalHtml(params: {
   <div class="nav">
     <div class="brand">
       <span class="dot dot-ok"></span>
-      <span>${tenant.businessName} &bull; Administrator Telemetry Control Plane</span>
+      <span>${escapeHtml(tenant.businessName)} &bull; Administrator Telemetry Control Plane</span>
     </div>
     <div class="links">
       <a href="/office">Office Desk</a>
@@ -92,8 +93,8 @@ export function renderAdminPortalHtml(params: {
     </div>
   </div>
 
-  ${successMessage ? `<div class="alert alert-success">${successMessage}</div>` : ''}
-  ${errorMessage ? `<div class="alert alert-error">${errorMessage}</div>` : ''}
+  ${successMessage ? `<div class="alert alert-success">${escapeHtml(successMessage)}</div>` : ''}
+  ${errorMessage ? `<div class="alert alert-error">${escapeHtml(errorMessage)}</div>` : ''}
 
   <!-- Backend Health & Connection Diagnostic Grid -->
   <div class="status-grid">
@@ -101,25 +102,25 @@ export function renderAdminPortalHtml(params: {
       <h4>Adapter Execution Mode</h4>
       <div class="status-val">
         <span class="dot ${status.adapterMode === 'live' ? 'dot-ok' : 'dot-warn'}"></span>
-        <span>${status.adapterMode.toUpperCase()}</span>
+        <span>${escapeHtml(status.adapterMode.toUpperCase())}</span>
       </div>
-      <p style="font-size:0.75rem; color:var(--muted); margin-top:0.25rem;">Env: ${status.nodeEnv}</p>
+      <p style="font-size:0.75rem; color:var(--muted); margin-top:0.25rem;">Env: ${escapeHtml(status.nodeEnv)}</p>
     </div>
 
     <div class="status-card">
       <h4>Database & Persistence</h4>
       <div class="status-val">
         <span class="dot ${status.dbConnected ? 'dot-ok' : 'dot-warn'}"></span>
-        <span>${status.dbType}</span>
+        <span>${escapeHtml(status.dbType)}</span>
       </div>
-      <p style="font-size:0.75rem; color:var(--muted); margin-top:0.25rem;">Status: Connected</p>
+      <p style="font-size:0.75rem; color:var(--muted); margin-top:0.25rem;">Status: ${status.dbConnected ? 'Connected' : 'Disconnected'}</p>
     </div>
 
     <div class="status-card">
       <h4>Speech-To-Text (STT)</h4>
       <div class="status-val">
         <span class="dot dot-ok"></span>
-        <span>${status.sttProvider}</span>
+        <span>${escapeHtml(status.sttProvider)}</span>
       </div>
       <p style="font-size:0.75rem; color:var(--muted); margin-top:0.25rem;">8kHz μ-law, 300ms endpoint</p>
     </div>
@@ -128,7 +129,7 @@ export function renderAdminPortalHtml(params: {
       <h4>Text-To-Speech (TTS)</h4>
       <div class="status-val">
         <span class="dot dot-ok"></span>
-        <span>${status.ttsProvider}</span>
+        <span>${escapeHtml(status.ttsProvider)}</span>
       </div>
       <p style="font-size:0.75rem; color:var(--muted); margin-top:0.25rem;">Raw μ-law, sub-90ms first byte</p>
     </div>
@@ -137,7 +138,7 @@ export function renderAdminPortalHtml(params: {
       <h4>LLM Decision Engine</h4>
       <div class="status-val">
         <span class="dot dot-ok"></span>
-        <span>${status.llmProvider}</span>
+        <span>${escapeHtml(status.llmProvider)}</span>
       </div>
       <p style="font-size:0.75rem; color:var(--muted); margin-top:0.25rem;">Streaming SSE & Tool Use</p>
     </div>
@@ -146,7 +147,7 @@ export function renderAdminPortalHtml(params: {
       <h4>Transactional Task Queue</h4>
       <div class="status-val">
         <span class="dot ${status.failedTasksCount > 0 ? 'dot-warn' : 'dot-ok'}"></span>
-        <span>${status.queueBackend}</span>
+        <span>${escapeHtml(status.queueBackend)}</span>
       </div>
       <p style="font-size:0.75rem; color:var(--muted); margin-top:0.25rem;">Pending: ${status.pendingTasksCount} | Failed: ${status.failedTasksCount}</p>
     </div>
@@ -162,10 +163,10 @@ export function renderAdminPortalHtml(params: {
       <div style="max-height:360px; overflow-y:auto; padding-right:0.5rem;">
         ${messageFlowLogs.map(l => `
           <div class="flow-step">
-            <span class="flow-time">${l.timestamp}</span>
-            <span class="flow-name">${l.step}</span>
-            <span class="flow-detail">${l.detail}</span>
-            <span class="badge ${l.status === 'ok' ? 'badge-ok' : l.status === 'warn' ? 'badge-warn' : 'badge-danger'}" style="margin-left:auto;">${l.status}</span>
+            <span class="flow-time">${escapeHtml(l.timestamp)}</span>
+            <span class="flow-name">${escapeHtml(l.step)}</span>
+            <span class="flow-detail">${escapeHtml(l.detail)}</span>
+            <span class="badge ${l.status === 'ok' ? 'badge-ok' : l.status === 'warn' ? 'badge-warn' : 'badge-danger'}" style="margin-left:auto;">${escapeHtml(l.status)}</span>
           </div>
         `).join('')}
       </div>
@@ -191,12 +192,12 @@ export function renderAdminPortalHtml(params: {
             <tbody>
               ${tasks.map(t => `
                 <tr>
-                  <td><code>${t.taskName}</code><br><span style="font-size:0.75rem; color:var(--muted);">${t.lastError || 'No errors'}</span></td>
-                  <td><span class="badge ${t.status === 'completed' ? 'badge-ok' : t.status === 'pending' ? 'badge-warn' : 'badge-danger'}">${t.status}</span></td>
-                  <td>${t.attempts}/${t.maxAttempts}</td>
+                  <td><code>${escapeHtml(t.taskName)}</code><br><span style="font-size:0.75rem; color:var(--muted);">${escapeHtml(t.lastError || 'No errors')}</span></td>
+                  <td><span class="badge ${t.status === 'completed' ? 'badge-ok' : t.status === 'pending' ? 'badge-warn' : 'badge-danger'}">${escapeHtml(t.status)}</span></td>
+                  <td>${escapeHtml(t.attempts)}/${escapeHtml(t.maxAttempts)}</td>
                   <td>
                     ${t.status === 'failed' ? `
-                      <form method="POST" action="/admin/api/tasks/${t.id}/retry" style="display:inline;">
+                      <form method="POST" action="/admin/api/tasks/${escapeHtml(t.id)}/retry" style="display:inline;">
                         <button type="submit" class="btn-sm">↻ Retry</button>
                       </form>
                     ` : '<span style="color:var(--muted); font-size:0.75rem;">-</span>'}
@@ -230,18 +231,18 @@ export function renderAdminPortalHtml(params: {
         <tbody>
           ${audits.map(a => `
             <tr>
-              <td><code>${a.twilioCallSid}</code></td>
-              <td>${a.durationSeconds}s</td>
+              <td><code>${escapeHtml(a.twilioCallSid)}</code></td>
+              <td>${escapeHtml(a.durationSeconds)}s</td>
               <td>
                 ${a.guardrailViolations && a.guardrailViolations.length > 0 ? `
-                  <span class="badge badge-danger">⚠ ${a.guardrailViolations.join(', ')}</span>
+                  <span class="badge badge-danger">⚠ ${escapeHtml(a.guardrailViolations.join(', '))}</span>
                 ` : `
                   <span class="badge badge-ok">✓ No Violations</span>
                 `}
               </td>
-              <td><div style="max-height:50px; overflow-y:auto; font-size:0.8rem; color:#cbd5e1;">${a.rawTranscript || 'None'}</div></td>
+              <td><div style="max-height:50px; overflow-y:auto; font-size:0.8rem; color:#cbd5e1;">${escapeHtml(a.rawTranscript || 'None')}</div></td>
               <td>
-                ${a.recordingUrl ? `<a href="${a.recordingUrl}" target="_blank" class="btn-sm">▶ Play</a>` : '<span style="color:var(--muted); font-size:0.75rem;">None</span>'}
+                ${a.recordingUrl ? `<a href="${escapeHtml(a.recordingUrl)}" target="_blank" class="btn-sm">▶ Play</a>` : '<span style="color:var(--muted); font-size:0.75rem;">None</span>'}
               </td>
             </tr>
           `).join('')}

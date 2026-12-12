@@ -1,18 +1,18 @@
 import { CallAudit, Quote, Customer, Tenant, NotificationDeliveryLog } from '../core/interfaces.js';
+import { escapeHtml } from './htmlEscape.js';
 
 function renderDeliveryBadge(receipt?: NotificationDeliveryLog): string {
   if (!receipt) return '<span style="color:var(--muted); font-size:0.78rem;">&mdash; Pending</span>';
   if (receipt.status === 'delivered') {
-    return `<span class="badge badge-approved" title="Carrier confirmed (${receipt.channel.toUpperCase()})">&#9679; Delivered</span>`;
+    return `<span class="badge badge-approved" title="Carrier confirmed (${escapeHtml(receipt.channel.toUpperCase())})">&#9679; Delivered</span>`;
   }
   if (receipt.status === 'failed' || receipt.status === 'bounced') {
     const detail = [receipt.errorCode ? `Code ${receipt.errorCode}` : '', receipt.errorMessage || '']
       .filter(Boolean)
-      .join(': ')
-      .replace(/"/g, '&quot;');
-    return `<span class="badge badge-failed" title="${detail || 'Carrier delivery failed'}">&#9679; Delivery Failed</span>`;
+      .join(': ');
+    return `<span class="badge badge-failed" title="${escapeHtml(detail || 'Carrier delivery failed')}">&#9679; Delivery Failed</span>`;
   }
-  return `<span class="badge badge-pending" title="Status: ${receipt.status}">&#9679; In-Flight</span>`;
+  return `<span class="badge badge-pending" title="Status: ${escapeHtml(receipt.status)}">&#9679; In-Flight</span>`;
 }
 
 export function renderOfficePortalHtml(params: {
@@ -37,7 +37,7 @@ export function renderOfficePortalHtml(params: {
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Office Operations Portal | ${tenant.businessName}</title>
+  <title>Office Operations Portal | ${escapeHtml(tenant.businessName)}</title>
   <style>
     :root {
       --bg: #090d16;
@@ -82,7 +82,7 @@ export function renderOfficePortalHtml(params: {
 </head>
 <body>
   <div class="nav">
-    <div class="brand">📞 ${tenant.businessName} &bull; Office Operations Portal</div>
+    <div class="brand">📞 ${escapeHtml(tenant.businessName)} &bull; Office Operations Portal</div>
     <div class="links">
       <a href="/office" class="active">Office Desk</a>
       <a href="/office/simulator">Voice Playground (Zero-Call Tuning)</a>
@@ -90,8 +90,8 @@ export function renderOfficePortalHtml(params: {
     </div>
   </div>
 
-  ${successMessage ? `<div class="alert alert-success">${successMessage}</div>` : ''}
-  ${errorMessage ? `<div class="alert alert-error">${errorMessage}</div>` : ''}
+  ${successMessage ? `<div class="alert alert-success">${escapeHtml(successMessage)}</div>` : ''}
+  ${errorMessage ? `<div class="alert alert-error">${escapeHtml(errorMessage)}</div>` : ''}
 
   <div class="grid">
     <!-- Left Column: Live Call Logs & Recent Quotes -->
@@ -114,9 +114,9 @@ export function renderOfficePortalHtml(params: {
             <tbody>
               ${calls.map(c => `
                 <tr>
-                  <td><code>${c.twilioCallSid.slice(0, 14)}...</code></td>
-                  <td>${c.durationSeconds}s</td>
-                  <td><div style="max-height:60px; overflow-y:auto; color:#cbd5e1; font-size:0.82rem;">${c.rawTranscript || 'No speech recorded'}</div></td>
+                  <td><code>${escapeHtml(c.twilioCallSid.slice(0, 14))}...</code></td>
+                  <td>${escapeHtml(c.durationSeconds)}s</td>
+                  <td><div style="max-height:60px; overflow-y:auto; color:#cbd5e1; font-size:0.82rem;">${escapeHtml(c.rawTranscript || 'No speech recorded')}</div></td>
                   <td>${c.guardrailViolations && c.guardrailViolations.length > 0 ? `<span style="color:var(--danger); font-size:0.75rem;">⚠ ${c.guardrailViolations.length}</span>` : '<span style="color:var(--success); font-size:0.75rem;">✓ Clean</span>'}</td>
                 </tr>
               `).join('')}
@@ -145,12 +145,12 @@ export function renderOfficePortalHtml(params: {
             <tbody>
               ${quotes.map(q => `
                 <tr>
-                  <td><strong>${q.serviceScope}</strong></td>
+                  <td><strong>${escapeHtml(q.serviceScope)}</strong></td>
                   <td style="color:var(--warning);">$${Number(q.internalCostEstimate).toFixed(2)}</td>
                   <td style="color:var(--primary); font-weight:700;">$${Number(q.totalQuotedPrice).toFixed(2)}</td>
-                  <td><span class="badge ${q.status === 'approved' ? 'badge-approved' : 'badge-pending'}">${q.status.replace(/_/g, ' ')}</span></td>
+                  <td><span class="badge ${q.status === 'approved' ? 'badge-approved' : 'badge-pending'}">${escapeHtml(q.status.replace(/_/g, ' '))}</span></td>
                   <td>${renderDeliveryBadge(receiptByQuote.get(q.id))}</td>
-                  <td><a href="/quotes/review?token=${q.magicToken}" target="_blank" style="color:var(--primary); text-decoration:none; font-size:0.8rem;">Review Link &rarr;</a></td>
+                  <td><a href="/quotes/review?token=${escapeHtml(q.magicToken)}" target="_blank" style="color:var(--primary); text-decoration:none; font-size:0.8rem;">Review Link &rarr;</a></td>
                 </tr>
               `).join('')}
             </tbody>
@@ -213,8 +213,8 @@ export function renderOfficePortalHtml(params: {
           <ul style="list-style:none;">
             ${customers.slice(0, 8).map(c => `
               <li style="padding:0.4rem 0; border-bottom:1px solid rgba(255,255,255,0.06); font-size:0.85rem;">
-                <strong>${c.fullName || 'Valued Customer'}</strong><br>
-                <span style="color:var(--muted); font-size:0.78rem;">${c.phoneNumber || 'No phone'}</span>
+                <strong>${escapeHtml(c.fullName || 'Valued Customer')}</strong><br>
+                <span style="color:var(--muted); font-size:0.78rem;">${escapeHtml(c.phoneNumber || 'No phone')}</span>
               </li>
             `).join('')}
           </ul>
