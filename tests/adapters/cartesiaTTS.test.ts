@@ -78,6 +78,12 @@ describe('CartesiaTTSProvider Protocol & Contract', () => {
     const cancelMsg = receivedFrames.find((f) => f.cancel === true);
     expect(cancelMsg).toBeDefined();
 
+    // Calling flushAndCancel again with no active context must NOT send a redundant cancel frame
+    const cancelCountBefore = receivedFrames.filter((f) => f.cancel === true).length;
+    provider.flushAndCancel();
+    await new Promise((r) => setTimeout(r, 20));
+    expect(receivedFrames.filter((f) => f.cancel === true).length).toBe(cancelCountBefore);
+
     await provider.close();
   });
 });

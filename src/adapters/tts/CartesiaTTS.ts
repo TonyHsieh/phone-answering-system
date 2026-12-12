@@ -19,6 +19,7 @@ export class CartesiaTTSProvider implements ITTSProvider {
   private readonly sampleRate: number;
   private readonly url: string;
   private contextId: string;
+  private hasActiveContext = false;
   public isConnected = false;
 
   constructor(opts: CartesiaTTSOptions = {}) {
@@ -60,6 +61,9 @@ export class CartesiaTTSProvider implements ITTSProvider {
           if (payload.error) {
             console.error(`[CartesiaTTS] API Error (${payload.status_code}): ${payload.error}`);
           }
+          if (payload.done && payload.context_id === this.contextId) {
+            this.hasActiveContext = false;
+          }
           const base64Data = payload.data || payload.audio;
           if (base64Data) {
             const audioBuffer = Buffer.from(base64Data, 'base64');
@@ -95,6 +99,7 @@ export class CartesiaTTSProvider implements ITTSProvider {
       }
     };
 
+    this.hasActiveContext = true;
     this.ws.send(JSON.stringify(payload));
   }
 
@@ -103,12 +108,13 @@ export class CartesiaTTSProvider implements ITTSProvider {
   }
 
   flushAndCancel(): void {
-    if (this.ws && this.ws.readyState === WebSocket.OPEN) {
+    if (this.hasActiveContext && this.ws && this.ws.readyState === WebSocket.OPEN) {
       this.ws.send(JSON.stringify({
         context_id: this.contextId,
         cancel: true
       }));
     }
+    this.hasActiveContext = false;
     // Generate a fresh context ID for subsequent turns
     this.contextId = crypto.randomUUID();
   }
