@@ -41,6 +41,15 @@ description: >-
    Confirm `"status":"ok"`, `"adapterMode":"live"`, and `"dbConnected":true`.
 2. Run the automated Phone Operator Human-ness Eval:
    ```bash
-   npm run eval:operator           # Live Claude Haiku + LLM-as-a-Judge
-   npm run eval:operator -- --mock # Fast offline deterministic smoke check
+   npm run eval:operator                  # Scripted 6-persona live run (Claude Haiku)
+   npm run eval:operator -- --dynamic     # Unscripted AI-caller vs. AI-operator flow test
+   npm run eval:operator -- --judge-local # Live Claude Haiku operator graded by local qwen4-local
+   npm run eval:operator -- --mock        # Fast offline deterministic smoke check
+   ```
+
+## 4. Clean Shutdown
+1. Press `Ctrl+C` once in the terminal running `npm run live` to cleanly stop both `cloudflared` and `npm run dev`.
+2. *(Optional)* Stop PostgreSQL 16 if not needed between sessions:
+   ```bash
+   pg_ctl -D .devenv/state/postgres stop
    ```

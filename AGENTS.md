@@ -55,6 +55,7 @@ Every AI coding agent and reviewer MUST read this file before modifying code. Vi
   - Do not mock out core business invariants (conflict checks, timezone math, guardrails, quote math); test against real fixtures.
   - No leftover `console.log`, `debugger`, `.skip()`, or unresolved `TODO`/`FIXME` in committed diffs.
   - **Operator Human-ness Verification:** Any change to `src/config/voiceRules.ts`, `src/core/guardrails.ts`, or `src/core/voicePipeline.ts` MUST be verified with `npm run eval:operator` (live LLM-as-a-Judge, or `--mock` in offline CI) in addition to Vitest. Lock live-call bug fixes into Gate 3 `protected_tests` (`tests/voicePipeline.test.ts`).
+  - **No True-Positive Error Suppression:** Fix noisy vendor/protocol errors at the sender lifecycle (e.g., `hasActiveContext` in `CartesiaTTS.ts`); NEVER filter or silence genuine API error logs (`payload.error`).
 - **Environment Precedence:** `.env` values explicitly override parent shell / `devenv.nix` defaults (`src/config/env.ts`).
 
 ---
@@ -62,7 +63,7 @@ Every AI coding agent and reviewer MUST read this file before modifying code. Vi
 ## 3. Software Kitchen Daily Workflow
 
 1. **Orient:** Read `AGENTS.md` and `.kitchen/STATE.md`. Cut a feature branch (`git checkout -b feat/<name>`) before editing.
-2. **Atomic Changes:** Keep commits small and focused (`<= 150` diff lines to pass Layer 3 local 8B review cleanly without unnecessary `ESCALATE`).
+2. **Atomic Changes:** Keep commits small and focused (`<= 300` diff lines to pass Layer 3 `qwen4-local` `llama.cpp` review cleanly without unnecessary `ESCALATE`).
 3. **Stage Explicitly:** Never run `git add -A` or `git add .` blindly when committing—stage specific intended files. *(Note: Nix flake builds require tracked files; stage only source files intended for the commit.)*
 4. **Protected Files (Gate 1):** `.kitchen/core/`, `.kitchen/kitchen.toml`, `.kitchen/REVIEW.md`, and `AGENTS.md` are protected. Agents MUST NOT modify them without explicit human instruction and `KITCHEN_ALLOW_INFRA_EDIT=1`.
 5. **Verify Before Commit:**
@@ -72,5 +73,6 @@ Every AI coding agent and reviewer MUST read this file before modifying code. Vi
    python3 .kitchen/core/orchestrator.py --check-only --skip-live-qa
    ```
    - Useful dev tools: `npm run sim` (CLI call simulator), `npm run check` (live vendor API sanity probe).
-6. **Handoff:** Update `.kitchen/STATE.md` when completing milestones or ending a session.
+6. **4-Tier Memory Hygiene:** Lock solved bugs in `protected_tests` (0 tokens), keep `.kitchen/STATE.md` as a lean `<= 60`-line active queue, keep `MEMORY.md` as a pointer index, and put deep historical RCAs in `docs/history/engineering-log.md`.
 7. **Tag Completed Milestones:** After merging each completed feature into `main`, create a local annotated Git tag (`git tag -a feature/<slug> -m "<summary>"`) so any milestone can be rolled back cleanly.
+8. **Ponytail Cadence:** Run `/ponytail-review` before merging risky feature branches (auth, quoting/money, DB writes, webhooks) and `/ponytail-audit` after major milestones.
