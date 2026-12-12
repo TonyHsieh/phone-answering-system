@@ -13,7 +13,7 @@
 - [x] **Bootstrap:** Vendor Software Kitchen (`v0.1.0`), author `AGENTS.md`, wire `[[guard.boundaries]]`, `protected_tests`, Layer 4 Gold-Set Evals (`12/12`), and Layer 3 Voice QA (`7/7`, p95 TTFB `8ms`).
 - [x] **10.1 (`feat/contact-validation`):** Phone & Email mathematical validation (NANP/E.164 + RFC 5322 + disposable domain blocklist, in-dialogue clarification rule in `voiceRules.ts` / `guardrails.ts` / `voicePipeline.ts`, PostgreSQL `CHECK` constraints in `db/schema.sql`) + 12 new unit tests & 3 new gold-set evals (`15/15`).
 - [x] **Operator Human-ness Eval (`feat/operator-humanness-eval`):** Automated multi-turn phone operator UX + LLM-as-a-Judge human-ness evaluator (`src/core/operatorEvaluator.ts`, `.kitchen/evals/operator_personas.json`, `npm run eval:operator`) — improved live Claude Haiku score from `2/6` (`87.8%`) to `6/6` (`94.7%`).
-- [ ] **10.2 (`feat/sms-delivery-receipts`):** Twilio SMS/Email delivery status webhook receipts + status badges on `/office` dashboard.
+- [x] **10.2 (`feat/sms-delivery-receipts`):** Twilio SMS & Resend Email delivery status webhooks (`POST /webhooks/twilio/sms-status`, `POST /webhooks/resend/email-status`), `notification_delivery_logs` table + idempotent repository upsert, `StatusCallback` wiring, `/office` delivery receipt badges (`Delivered`, `In-Flight`, `Delivery Failed` + tooltip), and integration tests.
 - [ ] **10.3 (`feat/named-cloudflare-tunnel`):** Persistent Named Cloudflare Tunnel configuration/docs (eliminating Quick Tunnel webhook resets).
 - [ ] **10.4 (`feat/calendar-booking-service`):** Atomic `BookingService` over `ISchedulingService` (conflict check, idempotency key, TZ-aware ISO-8601 & DST tests, explicit caller confirmation, dynamic slot urgency in customer quote SMS).
 
