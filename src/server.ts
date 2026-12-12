@@ -14,6 +14,7 @@ import { buildVoiceSystemPrompt, DEFAULT_VOICE_RULES } from './config/voiceRules
 import { renderAdminPortalHtml, SystemStatusData } from './views/adminPortal.js';
 import { QuoteEngine } from './core/quoteEngine.js';
 import { QueueWorker } from './workers/queueWorker.js';
+import { verifyBasicAuth, verifyTwilioSignature } from './core/requestAuth.js';
 
 export async function buildServer(
   container: ServiceContainer,
@@ -28,6 +29,55 @@ export async function buildServer(
 
   const telephonyGuard = new TelephonyGuard();
 
+  // Basic Auth guard for internal portals & simulator endpoints when ADMIN_PASSWORD is configured
+  fastify.addHook('onRequest', async (req, reply) => {
+    if (!env.ADMIN_PASSWORD) return;
+    const pathname = req.url.split('?')[0];
+    const isProtectedRoute =
+      pathname === '/office' ||
+      pathname.startsWith('/office/') ||
+      pathname === '/admin' ||
+      pathname.startsWith('/admin/') ||
+      pathname.startsWith('/api/simulator/');
+
+    if (isProtectedRoute && !verifyBasicAuth(req.headers.authorization, env.ADMIN_PASSWORD)) {
+      reply
+        .header('WWW-Authenticate', 'Basic realm="AI Voice Gateway"')
+        .status(401)
+        .send({ error: 'Unauthorized' });
+      return reply;
+    }
+  });
+
+  const isTwilioSignatureValid = (
+    req: { headers: Record<string, string | string[] | undefined>; url: string },
+    body: Record<string, string>
+  ): boolean => {
+    if (env.ADAPTER_MODE !== 'live' || !env.TWILIO_AUTH_TOKEN) return true;
+    const rawHost = (req.headers['x-forwarded-host'] as string) || (req.headers.host as string) || env.PUBLIC_DOMAIN;
+    const host = rawHost.split(',')[0].trim();
+    const signature = req.headers['x-twilio-signature'] as string | undefined;
+    return verifyTwilioSignature({
+      authToken: env.TWILIO_AUTH_TOKEN,
+      signature,
+      url: `https://${host}${req.url}`,
+      body
+    });
+  };
+
+  const probeDbConnected = async (): Promise<boolean> => {
+    try {
+      const repoAny = container.repo as unknown as { isConnected?: () => Promise<boolean> | boolean };
+      if (typeof repoAny.isConnected === 'function') {
+        return Boolean(await repoAny.isConnected());
+      }
+      await container.repo.ensureDefaultTenant();
+      return true;
+    } catch {
+      return false;
+    }
+  };
+
   // 1. Healthcheck
   fastify.get('/healthz', async () => {
     return {
@@ -41,6 +91,10 @@ export async function buildServer(
   // 2. Twilio Incoming Call Webhook (PSTN Ingress)
   fastify.post('/voice/incoming', async (req, reply) => {
     const body = (req.body || {}) as Record<string, string>;
+    if (!isTwilioSignatureValid(req, body)) {
+      reply.status(403).send({ error: 'Invalid Twilio signature' });
+      return;
+    }
     const callerId = body.From || 'anonymous';
     const rawHost = (req.headers['x-forwarded-host'] as string) || req.headers.host || env.PUBLIC_DOMAIN;
     const host = rawHost.split(',')[0].trim();
@@ -265,6 +319,9 @@ export async function buildServer(
   // 5b. Carrier Delivery Receipt Webhooks (Twilio SMS & Resend Email)
   fastify.post('/webhooks/twilio/sms-status', async (req, reply) => {
     const body = (req.body || {}) as Record<string, string>;
+    if (!isTwilioSignatureValid(req, body)) {
+      return reply.status(403).send({ error: 'Invalid Twilio signature' });
+    }
     const query = (req.query || {}) as { quoteId?: string };
     const messageSid = body.MessageSid || body.SmsSid;
     if (!messageSid) {
@@ -496,6 +553,7 @@ export async function buildServer(
 
   // 8. Administrator Telemetry & Control Plane UI
   fastify.get('/admin', async (req, reply) => {
+    const dbConnected = await probeDbConnected();
     const tenant = await container.repo.ensureDefaultTenant();
 
     const [audits, tasks] = await Promise.all([
@@ -510,7 +568,7 @@ export async function buildServer(
       adapterMode: env.ADAPTER_MODE,
       nodeEnv: env.NODE_ENV,
       uptimeSeconds: Math.round(process.uptime()),
-      dbConnected: true,
+      dbConnected,
       dbType: env.DATABASE_URL ? 'PostgreSQL 16 (devenv)' : 'In-Memory Mock Repository',
       sttProvider: env.ADAPTER_MODE === 'live' && env.DEEPGRAM_API_KEY ? 'Deepgram Nova-3' : 'MockSTT (High-Fidelity)',
       ttsProvider: env.ADAPTER_MODE === 'live' && env.CARTESIA_API_KEY ? 'Cartesia Sonic-3' : 'MockTTS (8kHz μ-law)',
@@ -542,13 +600,16 @@ export async function buildServer(
 
   // 9. Administrator Real-Time Diagnostics API Endpoint
   fastify.get('/admin/api/status', async () => {
-    const tasks = await container.queue.listTasks(50);
+    const [tasks, dbConnected] = await Promise.all([
+      container.queue.listTasks(50),
+      probeDbConnected()
+    ]);
     return {
       status: 'ok',
       adapterMode: env.ADAPTER_MODE,
       environment: env.NODE_ENV,
       uptimeSeconds: Math.round(process.uptime()),
-      dbConnected: true,
+      dbConnected,
       pendingTasksCount: tasks.filter((t) => t.status === 'pending').length,
       failedTasksCount: tasks.filter((t) => t.status === 'failed').length,
       timestamp: new Date().toISOString()

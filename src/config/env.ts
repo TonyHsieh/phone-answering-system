@@ -29,6 +29,9 @@ export const EnvSchema = z.object({
   STORAGE_BUCKET_URL: z.string().optional(),
   RESEND_API_KEY: z.string().optional(),
   GOOGLE_CALENDAR_CREDENTIALS: z.string().optional(),
+
+  // Portal Auth (optional; enables HTTP Basic Auth on /office, /admin, /api/simulator/*)
+  ADMIN_PASSWORD: z.string().optional(),
 });
 
 export type EnvConfig = z.infer<typeof EnvSchema>;
