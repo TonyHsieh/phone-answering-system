@@ -4,7 +4,8 @@ import {
   Tenant,
   Customer,
   Quote,
-  CallAudit
+  CallAudit,
+  NotificationDeliveryLog
 } from '../../core/interfaces.js';
 
 export class MockRepository implements IRepository {
@@ -12,6 +13,7 @@ export class MockRepository implements IRepository {
   public customers: Map<string, Customer> = new Map();
   public quotes: Map<string, Quote> = new Map();
   public callAudits: Map<string, CallAudit> = new Map();
+  public deliveryLogs: Map<string, NotificationDeliveryLog> = new Map();
 
   constructor() {
     // Seed default tenant for tests and local development
@@ -127,6 +129,29 @@ export class MockRepository implements IRepository {
   async listCustomers(limit = 50): Promise<Customer[]> {
     return Array.from(this.customers.values())
       .sort((a, b) => (b.createdAt?.getTime() ?? 0) - (a.createdAt?.getTime() ?? 0))
+      .slice(0, limit);
+  }
+
+  async recordDeliveryReceipt(
+    entry: Omit<NotificationDeliveryLog, 'id' | 'createdAt' | 'updatedAt'>
+  ): Promise<NotificationDeliveryLog> {
+    const existing = this.deliveryLogs.get(entry.providerMessageId);
+    const now = new Date();
+    const record: NotificationDeliveryLog = {
+      id: existing?.id ?? crypto.randomUUID(),
+      ...existing,
+      ...entry,
+      quoteId: entry.quoteId ?? existing?.quoteId,
+      createdAt: existing?.createdAt ?? now,
+      updatedAt: now
+    };
+    this.deliveryLogs.set(entry.providerMessageId, record);
+    return record;
+  }
+
+  async listDeliveryReceipts(limit = 50): Promise<NotificationDeliveryLog[]> {
+    return Array.from(this.deliveryLogs.values())
+      .sort((a, b) => (b.updatedAt?.getTime() ?? 0) - (a.updatedAt?.getTime() ?? 0))
       .slice(0, limit);
   }
 }

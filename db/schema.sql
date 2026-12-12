@@ -79,6 +79,21 @@ CREATE INDEX IF NOT EXISTS idx_customers_lookup ON customers(tenant_id, phone_nu
 CREATE INDEX IF NOT EXISTS idx_quotes_magic_token ON quotes(magic_token);
 CREATE INDEX IF NOT EXISTS idx_queue_pending ON queue_tasks(status, next_retry_at) WHERE status = 'pending';
 
+-- 6. Notification Delivery Receipts (Twilio SMS & Resend Email Webhooks)
+CREATE TABLE IF NOT EXISTS notification_delivery_logs (
+    id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
+    provider_message_id VARCHAR(120) UNIQUE NOT NULL,
+    quote_id UUID REFERENCES quotes(id) ON DELETE SET NULL,
+    channel VARCHAR(10) NOT NULL CHECK (channel IN ('sms', 'email')),
+    recipient VARCHAR(255) NOT NULL,
+    status VARCHAR(20) NOT NULL CHECK (status IN ('queued', 'sent', 'delivered', 'failed', 'bounced')),
+    error_code VARCHAR(40),
+    error_message TEXT,
+    created_at TIMESTAMPTZ DEFAULT NOW(),
+    updated_at TIMESTAMPTZ DEFAULT NOW()
+);
+CREATE INDEX IF NOT EXISTS idx_delivery_logs_quote ON notification_delivery_logs(quote_id, created_at DESC);
+
 -- Seed default primary tenant for out-of-the-box operation
 INSERT INTO tenants (
     id,

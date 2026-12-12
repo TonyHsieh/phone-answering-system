@@ -159,6 +159,21 @@ export interface CallAudit {
   createdAt?: Date;
 }
 
+export type DeliveryStatus = 'queued' | 'sent' | 'delivered' | 'failed' | 'bounced';
+
+export interface NotificationDeliveryLog {
+  id: string;
+  providerMessageId: string;
+  quoteId?: string;
+  channel: 'sms' | 'email';
+  recipient: string;
+  status: DeliveryStatus;
+  errorCode?: string;
+  errorMessage?: string;
+  createdAt?: Date;
+  updatedAt?: Date;
+}
+
 export interface IRepository {
   ensureDefaultTenant(): Promise<Tenant>;
   getTenantByPhoneNumber(phone: string): Promise<Tenant | null>;
@@ -170,6 +185,8 @@ export interface IRepository {
   listRecentCalls(limit?: number): Promise<CallAudit[]>;
   listQuotes(limit?: number): Promise<Quote[]>;
   listCustomers(limit?: number): Promise<Customer[]>;
+  recordDeliveryReceipt(entry: Omit<NotificationDeliveryLog, 'id' | 'createdAt' | 'updatedAt'>): Promise<NotificationDeliveryLog>;
+  listDeliveryReceipts(limit?: number): Promise<NotificationDeliveryLog[]>;
 }
 
 // Dependency Injection Service Registry

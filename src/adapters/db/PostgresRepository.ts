@@ -5,7 +5,8 @@ import {
   Tenant,
   Customer,
   Quote,
-  CallAudit
+  CallAudit,
+  NotificationDeliveryLog
 } from '../../core/interfaces.js';
 import { MockRepository } from '../mock/MockRepository.js';
 
@@ -368,5 +369,48 @@ export class PostgresRepository implements IRepository {
       serviceAddress: r.service_address,
       createdAt: r.created_at
     }));
+  }
+
+  async recordDeliveryReceipt(
+    entry: Omit<NotificationDeliveryLog, 'id' | 'createdAt' | 'updatedAt'>
+  ): Promise<NotificationDeliveryLog> {
+    return this.safeQuery<NotificationDeliveryLog>(async () => {
+      const res = await this.pool.query(
+        `INSERT INTO notification_delivery_logs
+           (provider_message_id, quote_id, channel, recipient, status, error_code, error_message)
+         VALUES ($1, $2, $3, $4, $5, $6, $7)
+         ON CONFLICT (provider_message_id) DO UPDATE
+           SET status = EXCLUDED.status,
+               quote_id = COALESCE(EXCLUDED.quote_id, notification_delivery_logs.quote_id),
+               error_code = COALESCE(EXCLUDED.error_code, notification_delivery_logs.error_code),
+               error_message = COALESCE(EXCLUDED.error_message, notification_delivery_logs.error_message),
+               updated_at = NOW()
+         RETURNING id, provider_message_id, quote_id, channel, recipient, status, error_code, error_message, created_at, updated_at`,
+        [entry.providerMessageId, entry.quoteId || null, entry.channel, entry.recipient, entry.status, entry.errorCode || null, entry.errorMessage || null]
+      );
+      const r = res.rows[0];
+      return {
+        id: r.id, providerMessageId: r.provider_message_id, quoteId: r.quote_id ?? undefined,
+        channel: r.channel, recipient: r.recipient, status: r.status,
+        errorCode: r.error_code ?? undefined, errorMessage: r.error_message ?? undefined,
+        createdAt: r.created_at, updatedAt: r.updated_at
+      };
+    }, () => this.fallbackRepo.recordDeliveryReceipt(entry));
+  }
+
+  async listDeliveryReceipts(limit = 50): Promise<NotificationDeliveryLog[]> {
+    return this.safeQuery<NotificationDeliveryLog[]>(async () => {
+      const res = await this.pool.query(
+        `SELECT id, provider_message_id, quote_id, channel, recipient, status, error_code, error_message, created_at, updated_at
+         FROM notification_delivery_logs ORDER BY updated_at DESC LIMIT $1`,
+        [limit]
+      );
+      return res.rows.map((r) => ({
+        id: r.id, providerMessageId: r.provider_message_id, quoteId: r.quote_id ?? undefined,
+        channel: r.channel, recipient: r.recipient, status: r.status,
+        errorCode: r.error_code ?? undefined, errorMessage: r.error_message ?? undefined,
+        createdAt: r.created_at, updatedAt: r.updated_at
+      }));
+    }, () => this.fallbackRepo.listDeliveryReceipts(limit));
   }
 }
