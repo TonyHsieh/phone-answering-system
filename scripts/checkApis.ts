@@ -228,6 +228,37 @@ async function checkTwilio(sid?: string, token?: string, phone?: string): Promis
   }
 }
 
+async function checkPublicTunnel(publicDomain?: string): Promise<{ ok: boolean; warnOnly?: boolean; message: string }> {
+  if (!publicDomain || publicDomain.startsWith('localhost') || publicDomain.startsWith('127.0.0.1')) {
+    return {
+      ok: false,
+      warnOnly: true,
+      message: `PUBLIC_DOMAIN is "${publicDomain || 'unset'}" (local only — run 'npm run live' for PSTN calls)`
+    };
+  }
+  const url = `https://${publicDomain}/healthz`;
+  try {
+    const res = await fetch(url, { signal: AbortSignal.timeout(5000) });
+    if (res.ok) {
+      const data = await res.json().catch(() => ({})) as { status?: string; adapterMode?: string };
+      return {
+        ok: true,
+        message: `Reachable at ${url} (status: ${data.status || 'ok'}, mode: ${data.adapterMode || 'unknown'})`
+      };
+    }
+    return {
+      ok: false,
+      message: `HTTP ${res.status} at ${url} — restart 'npm run live' to refresh the tunnel`
+    };
+  } catch (err: any) {
+    const cause = err?.cause?.code || err?.cause?.message || err?.message || String(err);
+    return {
+      ok: false,
+      message: `Unreachable at ${url} (${cause}) — tunnel expired or offline; restart 'npm run live'`
+    };
+  }
+}
+
 async function main() {
   console.log(`\n${BOLD}${CYAN}================================================================${RESET}`);
   console.log(`${BOLD}${CYAN}          AI VOICE GATEWAY — LIVE API SANITY CHECK               ${RESET}`);
@@ -301,13 +332,25 @@ async function main() {
     console.log(`${YELLOW}[! WARN]${RESET} ${twilio.message}`);
   }
 
+  // 7. Public Tunnel / Webhook Reachability
+  process.stdout.write('Checking Public Tunnel (/healthz)...       ');
+  const tunnel = await checkPublicTunnel(env.PUBLIC_DOMAIN);
+  if (tunnel.ok) {
+    console.log(`${GREEN}[✓ PASS]${RESET} ${tunnel.message}`);
+  } else if (tunnel.warnOnly) {
+    console.log(`${YELLOW}[! WARN]${RESET} ${tunnel.message}`);
+  } else {
+    console.log(`${RED}[✗ FAIL]${RESET} ${tunnel.message}`);
+    totalFailures++;
+  }
+
   console.log(`\n----------------------------------------------------------------`);
   if (totalFailures === 0) {
-    console.log(`${BOLD}${GREEN}All critical Live Cloud APIs are authenticated and working!${RESET}`);
-    console.log(`You are ready to run: ${CYAN}npm run dev${RESET} (or restart ${CYAN}devenv up${RESET})`);
+    console.log(`${BOLD}${GREEN}All critical Live Cloud APIs & Public Tunnel are reachable and working!${RESET}`);
+    console.log(`You are ready for live calls (${CYAN}npm run live${RESET}) or local dev (${CYAN}npm run dev${RESET})`);
   } else {
-    console.log(`${BOLD}${RED}${totalFailures} critical API check(s) failed.${RESET}`);
-    console.log(`Please inspect the messages above and check your .env settings.`);
+    console.log(`${BOLD}${RED}${totalFailures} critical check(s) failed.${RESET}`);
+    console.log(`Please inspect the messages above and check your .env or active tunnel.`);
   }
   console.log(`${BOLD}${CYAN}================================================================${RESET}\n`);
 }
