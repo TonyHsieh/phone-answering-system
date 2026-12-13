@@ -129,21 +129,27 @@ export function detectMalformedContactInUtterance(
       trimmed
     );
   const hasPhoneCue = /\b(phone|number|reach me|call me|text me|cell|mobile)\b/i.test(trimmed);
-  const phoneCluster = hasPhoneCue
-    ? trimmed.match(/(?:\+?\d[\d\s().-]{2,}\d)/)
-    : trimmed.match(/(?:\+?\d[\d\s().-]{6,}\d)/);
+  const phoneClusters = hasPhoneCue
+    ? trimmed.match(/(?:\+?\d[\d\s().-]{2,}\d)/g)
+    : trimmed.match(/(?:\+?\d[\d\s().-]{6,}\d)/g);
 
-  if (phoneCluster && (!isNonPhoneNumeric || hasPhoneCue)) {
-    const check = validatePhoneNumber(phoneCluster[0]);
-    if (!check.valid && check.reason) {
-      return {
-        kind: 'phone',
-        reason: check.reason,
-        clarificationPrompt:
-          check.reason === 'incomplete'
-            ? 'CONTACT CLARIFICATION: The caller gave an incomplete phone number (fewer than 10 digits). Immediately ask: "I didn\'t quite catch all 10 digits of your phone number. Could you repeat that for me?"'
-            : 'CONTACT CLARIFICATION: The phone number does not look like a valid 10-digit US/Canada number. Politely ask the caller to confirm their 10-digit area code and phone number.',
-      };
+  if (phoneClusters && phoneClusters.length > 0 && (!isNonPhoneNumeric || hasPhoneCue)) {
+    // If any numeric cluster in the utterance is already a valid phone number,
+    // ignore unrelated numbers (like zip codes or street numbers) in the same sentence.
+    const hasValidPhone = phoneClusters.some((c) => validatePhoneNumber(c).valid);
+    if (!hasValidPhone) {
+      const candidate = phoneClusters[phoneClusters.length - 1];
+      const check = validatePhoneNumber(candidate);
+      if (!check.valid && check.reason) {
+        return {
+          kind: 'phone',
+          reason: check.reason,
+          clarificationPrompt:
+            check.reason === 'incomplete'
+              ? 'CONTACT CLARIFICATION: The caller gave an incomplete phone number (fewer than 10 digits). Immediately ask: "I didn\'t quite catch all 10 digits of your phone number. Could you repeat that for me?"'
+              : 'CONTACT CLARIFICATION: The phone number does not look like a valid 10-digit US/Canada number. Politely ask the caller to confirm their 10-digit area code and phone number.',
+        };
+      }
     }
   }
 

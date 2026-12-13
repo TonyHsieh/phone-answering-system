@@ -341,4 +341,47 @@ describe('VoicePipelineSession', () => {
     expect(spoken).not.toContain('510-397-8886');
     expect(spoken).toContain('94582');
   });
+
+  it('enforces deterministic estimate intake checklist and blocks premature farewell when street address and city/state are missing', async () => {
+    const telephony = new MockTelephonyBridge();
+    const stt = new MockSTTProvider();
+    const tts = new MockTTSProvider();
+    const seenPrompts: string[] = [];
+
+    const capturingLlm = {
+      async *generateStream(params: { systemPrompt: string }) {
+        seenPrompts.push(params.systemPrompt);
+        yield 'Thanks! We will send your quote shortly. Have a great day!';
+      },
+      async executeStructuredTool() {
+        throw new Error('Not used');
+      },
+    };
+
+    const session = new VoicePipelineSession({
+      telephony,
+      stt,
+      tts,
+      llm: capturingLlm as any,
+      repo: new MockRepository(),
+      queue: new MockQueueService(),
+      tenant: dummyTenant,
+      endpointingTimeoutMs: 10,
+      greetOnStart: false,
+    });
+
+    await session.initialize();
+    telephony.simulateCallStart('stream_intake', 'call_intake');
+
+    // Caller gives service, zip code ONLY, name, and phone — missing street address & city/state
+    await stt.simulateUtterance([
+      'I need lawn mowing in zip code 94582. My name is Tony Hsieh and my number is 510-397-8886.'
+    ]);
+    await new Promise((r) => setTimeout(r, 80));
+
+    expect(seenPrompts[0]).toContain('STILL MISSING: streetAddress, cityState');
+    expect(seenPrompts[0]).toContain('DO NOT wrap up or say goodbye');
+    expect(session.guardrailViolations.some((v) => v.includes('Premature Farewell Blocked: missing streetAddress, cityState'))).toBe(true);
+    expect(telephony.isClosed).toBe(false);
+  });
 });
