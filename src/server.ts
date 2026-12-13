@@ -227,7 +227,7 @@ export async function buildServer(
           id: '00000000-0000-0000-0000-000000000001',
           businessName: 'Apex Home & Lawn Care',
           twilioPhoneNumber: '+15551234567',
-          ownerPhone: '+15559876543',
+          ownerPhone: env.OWNER_PHONE || '+15559876543',
           ownerEmail: 'owner@apexservices.com',
           pricingRules: { laborRateHourly: 95.0, tripFee: 49.0 }
         };
@@ -767,7 +767,8 @@ if (process.argv[1]?.endsWith('server.js') || process.argv[1]?.endsWith('server.
       storage: container.storage,
       scheduling: container.scheduling,
       repo: container.repo,
-      publicDomain: env.PUBLIC_DOMAIN || `localhost:${env.PORT}`
+      publicDomain: env.PUBLIC_DOMAIN || `localhost:${env.PORT}`,
+      ownerPhone: env.OWNER_PHONE
     });
     queueWorker.startPolling(2000);
 

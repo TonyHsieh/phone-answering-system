@@ -7,6 +7,7 @@ import {
   IRepository
 } from '../core/interfaces.js';
 import { BookingService, buildCustomerQuoteSmsWithUrgency } from '../core/bookingService.js';
+import { normalizeToE164 } from '../core/contactValidation.js';
 
 export interface QueueWorkerOptions {
   queue: IQueueService;
@@ -15,6 +16,7 @@ export interface QueueWorkerOptions {
   scheduling: ISchedulingService;
   repo: IRepository;
   publicDomain?: string;
+  ownerPhone?: string;
 }
 
 export class QueueWorker {
@@ -35,16 +37,16 @@ export class QueueWorker {
       case 'dispatch_owner_quote_alert': {
         const reviewUrl = `https://${this.publicDomain}/quotes/review?token=${payload.magicToken}`;
         const message = `[Action Required] New quote generated: $${payload.totalQuotedPrice}. Review & approve here: ${reviewUrl}`;
-        let ownerPhone = payload.ownerPhone;
+        let ownerPhone = this.opts.ownerPhone || payload.ownerPhone;
         let ownerEmail = payload.ownerEmail;
-        if (!ownerPhone) {
+        if (!ownerPhone || !ownerEmail) {
           try {
             const tenant = await this.opts.repo.ensureDefaultTenant();
-            ownerPhone = tenant.ownerPhone;
-            ownerEmail = tenant.ownerEmail;
+            ownerPhone = ownerPhone || tenant.ownerPhone;
+            ownerEmail = ownerEmail || tenant.ownerEmail;
           } catch {}
         }
-        await this.opts.notifications.sendSMS(ownerPhone || '+15559876543', message);
+        await this.opts.notifications.sendSMS(normalizeToE164(ownerPhone || '+15559876543'), message);
         await this.opts.notifications.sendEmail(
           ownerEmail || 'owner@apexservices.com',
           'New Customer Quote Pending Approval',

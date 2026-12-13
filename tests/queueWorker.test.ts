@@ -105,4 +105,29 @@ describe('QueueWorker', () => {
     expect(notifications.sentSMS[0].message).toContain('2) ');
     expect(notifications.sentSMS[0].message).toContain('first-come, first-served');
   });
+
+  it('uses configured ownerPhone override (normalized to E.164) for owner quote alerts', async () => {
+    const queue = new MockQueueService();
+    const notifications = new MockNotificationService();
+    const worker = new QueueWorker({
+      queue,
+      notifications,
+      storage: new MockStorageService(),
+      scheduling: new MockSchedulingService(),
+      repo: new MockRepository(),
+      publicDomain: 'portal.apexservices.com',
+      ownerPhone: '510-397-8886',
+    });
+
+    await queue.enqueue('dispatch_owner_quote_alert', {
+      quoteId: 'quote-override',
+      magicToken: 'tok_override',
+      totalQuotedPrice: 310,
+    });
+
+    const processed = await worker.runBatch(5);
+    expect(processed).toBe(1);
+    expect(notifications.sentSMS).toHaveLength(1);
+    expect(notifications.sentSMS[0].to).toBe('+15103978886');
+  });
 });
