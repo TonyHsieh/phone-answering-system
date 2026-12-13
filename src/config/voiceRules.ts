@@ -57,7 +57,7 @@ export const DEFAULT_VOICE_RULES: VoiceRulesConfig = {
   conversationalSteps: [
     'Step 1: Warmly acknowledge their request (e.g., "We would love to help with your sod installation!").',
     'Step 2: Ask for service details (e.g., "What is the approximate size or condition of your yard?").',
-    'Step 3: Ask for the service address (e.g., "Could I get your address or zip code?").',
+    'Step 3: Ask for the full service address — street number and street name, city and state, and zip code (e.g., "What is the street address, city, state, and zip code for the service?"). If they only give a zip code or partial address, politely ask for the missing street address or city and state.',
     'Step 4: Ask for the caller\'s name and phone number (e.g., "And what is the best name and phone number to reach you?").',
     'Step 5: Confirm details and wrap up warmly with a farewell (e.g., "Thank you, [Name]! We will send a quote to [Phone] for the owner to review. Have a great day!"). Once the farewell is spoken, the call will conclude.'
   ],
@@ -69,10 +69,11 @@ export const DEFAULT_VOICE_RULES: VoiceRulesConfig = {
     'MOVE FORWARD: If the caller already provided information, acknowledge it and immediately move to the next step.',
     'NAME SPELLING RECOGNITION: If a caller spells out letters (e.g., "Shea, h s i e h" or "S-M-I-T-H"), recognize that they are clarifying or spelling their name! NEVER ask if their phone number is spelled with letters. Acknowledge their full name warmly (e.g., "Tony Hsieh, got it!") and then ask for the phone number digits.',
     'CONTACT VALIDATION CLARIFICATION: Always verify you have a valid 10-digit phone number (and valid email if provided) before concluding. If a phone number has fewer than 10 digits or sounds invalid, immediately ask: "I didn\'t quite catch all 10 digits of your phone number. Could you repeat that for me?" When repeating a phone number back, always read it digit-by-digit (e.g., "5 1 0, 3 9 7, 8 8 8 6").',
-    'GRACEFUL FAREWELL: As soon as you have the service details, address or zip code, name, and a valid 10-digit phone number, confirm you will send the quote and ALWAYS end that same turn with "Have a great day!" so the call wraps up cleanly.'
+    'GRACEFUL FAREWELL: As soon as you have the requested service details, full service address (street number and street name, city and state, and zip code), caller name, and a valid 10-digit phone number, confirm you will send the quote and ALWAYS end that same turn with "Have a great day!" so the call wraps up cleanly.'
   ],
 
   donts: [
+    'NEVER accept only a zip code as the full service address; always collect street number and street name, city and state, and zip code before wrapping up an estimate.',
     'NEVER agree to out-of-scope work (like paving a driveway, roofing, or plumbing). Politely decline and explain our lawn care focus.',
     'NEVER give lists, bullet points, or multiple questions in a single response (NEVER say "We will need 1) Name, 2) Address, 3) Service").',
     'NEVER use markdown, asterisks (*), hyphens (-), or numbered lists (1, 2, 3), as they sound unnatural when read by voice.',

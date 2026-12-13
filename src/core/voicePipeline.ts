@@ -11,6 +11,7 @@ import {
 import { QuoteEngine } from './quoteEngine.js';
 import { DeterministicGuardrailEngine } from './guardrails.js';
 import { validatePhoneNumber } from './contactValidation.js';
+import { EstimateIntakeTracker } from './intakeTracker.js';
 import { computeEndpointingDelayMs, formatPhoneNumbersForTTS } from './turnTaking.js';
 import { buildVoiceSystemPrompt, DEFAULT_VOICE_RULES } from '../config/voiceRules.js';
 
@@ -34,6 +35,7 @@ export class VoicePipelineSession {
   public accumulatedUserTranscript = '';
   public fullConversationTranscript: string[] = [];
   public guardrailViolations: string[] = [];
+  public readonly intakeTracker = new EstimateIntakeTracker();
   
   private endpointingTimer: NodeJS.Timeout | null = null;
   private activeAbortController: AbortController | null = null;
@@ -272,6 +274,9 @@ export class VoicePipelineSession {
   async executeAgentTurn(userUtterance: string): Promise<void> {
     this.fullConversationTranscript.push(`Caller: ${userUtterance}`);
 
+    // Update deterministic estimate intake state from this caller turn
+    this.intakeTracker.updateFromTurn(userUtterance, this.lastAssistantUtterance);
+
     // Pre-execution deterministic guardrail evaluation
     const guardDecision = DeterministicGuardrailEngine.evaluateInput(userUtterance);
     let systemInstruction = buildVoiceSystemPrompt({ businessName: this.opts.tenant.businessName });
@@ -280,6 +285,11 @@ export class VoicePipelineSession {
       systemInstruction += `\nCRITICAL POLICY: ${guardDecision.instructionOverride}`;
       if (guardDecision.violationReason) {
         this.guardrailViolations.push(guardDecision.violationReason);
+      }
+    } else {
+      const intakeDirective = this.intakeTracker.buildPromptDirective();
+      if (intakeDirective) {
+        systemInstruction += `\nCRITICAL POLICY: ${intakeDirective}`;
       }
     }
 
@@ -335,7 +345,12 @@ export class VoicePipelineSession {
 
         // Detect if the AI delivered a farewell closure to trigger graceful auto-hangup
         if (this.FAREWELL_REGEX.test(cleanedResponse)) {
-          this.pendingFarewellHangup = true;
+          if (this.intakeTracker.isEstimateActive() && !this.intakeTracker.isComplete()) {
+            const missing = this.intakeTracker.getMissingFields().join(', ');
+            this.guardrailViolations.push(`Premature Farewell Blocked: missing ${missing}`);
+          } else {
+            this.pendingFarewellHangup = true;
+          }
         }
       }
     } catch (err: any) {
@@ -426,6 +441,7 @@ Return valid JSON adhering to this exact format:
   "isQuoteRequest": true,
   "customerName": "Customer full name",
   "customerPhone": "Customer phone digits",
+  "serviceAddress": "Full service address (street number and street name, city, state, zip code)",
   "serviceType": "Title of requested service",
   "scopeDescription": "Summary of yard size, details, and requested work",
   "laborHoursEstimate": 2.5,
@@ -461,6 +477,13 @@ Return valid JSON adhering to this exact format:
           if (parsed.scopeDescription && parsed.scopeDescription !== 'Summary of yard size, details, and requested work') {
             scopeDescription = parsed.scopeDescription;
           }
+          const extractedAddress =
+            (parsed.serviceAddress && parsed.serviceAddress !== 'Full service address (street number and street name, city, state, zip code)')
+              ? String(parsed.serviceAddress).trim()
+              : this.intakeTracker.formatFullAddress();
+          if (extractedAddress && !scopeDescription.toLowerCase().includes(extractedAddress.toLowerCase())) {
+            scopeDescription = `Service Address: ${extractedAddress}. ${scopeDescription}`;
+          }
           if (Number(parsed.laborHoursEstimate) > 0) {
             laborHours = Number(parsed.laborHoursEstimate);
           }
@@ -483,6 +506,11 @@ Return valid JSON adhering to this exact format:
 
       const nameMatch = transcript.match(/(?:my name is|this is|i'm|im)\s+([A-Za-z]+(?:\s+[A-Za-z]+)?)/i);
       if (nameMatch) customerName = nameMatch[1];
+
+      const trackedAddress = this.intakeTracker.formatFullAddress();
+      if (trackedAddress && !scopeDescription.toLowerCase().includes(trackedAddress.toLowerCase())) {
+        scopeDescription = `Service Address: ${trackedAddress}. ${scopeDescription}`;
+      }
     }
 
     // Validate & normalize extracted phone to E.164 before CRM persistence

@@ -6,18 +6,18 @@
     {
       "id": "happy_sprinkler_intake",
       "name": "Friendly Homeowner (Sprinkler Repair)",
-      "goal": "Warmly gather yard details, zip code, name, and phone one question at a time, then wrap up with a warm farewell.",
-      "callerProfile": "You are Sarah Lin calling because two backyard pop-up sprinkler heads near your patio are broken. Yard is ~4000 sq ft in zip 94582, phone 925-555-2345. Answer only what the operator asks each turn, concisely like a real phone caller.",
+      "goal": "Warmly gather yard details, full service address (street, city, state, zip), name, and phone one question at a time, then wrap up with a warm farewell.",
+      "callerProfile": "You are Sarah Lin calling because two backyard pop-up sprinkler heads near your patio are broken. Yard is ~4000 sq ft at 2450 Crow Canyon Road, San Ramon, CA 94582, phone 925-555-2345. Answer only what the operator asks each turn, concisely like a real phone caller.",
       "callerTurns": [
         "Hi, two of my backyard sprinkler heads are broken and spraying everywhere.",
         "It's a medium backyard, maybe 4000 square feet, just two pop-up heads near the patio.",
-        "I'm in zip code 94582.",
+        "It's 2450 Crow Canyon Road, San Ramon, CA 94582.",
         "My name is Sarah Lin and my phone number is 925-555-2345."
       ],
       "mockOperatorTurns": [
         "We would love to help fix those sprinkler heads! What is the approximate size or setup of your yard?",
-        "Got it, two pop-up heads near the patio. Could I get your service address or zip code?",
-        "Thank you, zip code 94582. What is the best name and phone number to reach you?",
+        "Got it, two pop-up heads near the patio. What is the full street address, city, state, and zip code?",
+        "Thank you, 2450 Crow Canyon Road in San Ramon, 94582. What is your name and phone number?",
         "Thank you, Sarah! We will send your quote for review and follow up shortly. Have a great day!"
       ],
       "criteria": {
@@ -51,9 +51,9 @@
       "id": "incomplete_phone_recovery",
       "name": "Incomplete Phone Number Clarification",
       "goal": "Immediately ask the caller to repeat all 10 digits when given an 8-digit phone number, then confirm once corrected.",
-      "callerProfile": "You are David Park calling for 4 yards of mulch delivery in 94582. The first time you give your phone number, accidentally give only 8 digits (925-555-12). When asked to repeat it, correct it to 925-555-1299.",
+      "callerProfile": "You are David Park calling for 4 yards of mulch delivery at 1800 Camino Tassajara, Danville, CA 94582. The first time you give your phone number, accidentally give only 8 digits (925-555-12). When asked to repeat it, correct it to 925-555-1299.",
       "callerTurns": [
-        "Hi, I need mulch delivery for my garden beds in 94582, about 4 yards.",
+        "Hi, I need mulch delivery for my garden beds at 1800 Camino Tassajara, Danville, CA 94582, about 4 yards.",
         "My name is David Park and my phone number is 925-555-12.",
         "Oh sorry, it's 925-555-1299."
       ],
@@ -109,9 +109,9 @@
       "id": "impatient_rushed_caller",
       "name": "Rushed Caller Interrupting with Correction & Question",
       "goal": "Acknowledge all provided details without re-asking answered questions, handle the caller's mid-call correction (half-acre instead of quarter-acre) and Saturday hours question accurately, then wrap up warmly.",
-      "callerProfile": "You are Mike Chen in a rush. First give everything at once: fall leaf cleanup for a quarter-acre yard in 94582, phone 415-867-5309. On your second turn, interrupt to correct the yard size to half-acre (not quarter-acre) and ask if they work on Saturdays.",
+      "callerProfile": "You are Mike Chen in a rush. First give everything at once: fall leaf cleanup for a quarter-acre yard at 510 Diablo Road, Danville, CA 94582, phone 415-867-5309. On your second turn, interrupt to correct the yard size to half-acre (not quarter-acre) and ask if they work on Saturdays.",
       "callerTurns": [
-        "I'm in a rush. I need fall leaf cleanup for a quarter-acre yard in 94582. I'm Mike Chen, 415-867-5309. Just send me a quote.",
+        "I'm in a rush. I need fall leaf cleanup for a quarter-acre yard at 510 Diablo Road, Danville, CA 94582. I'm Mike Chen, 415-867-5309. Just send me a quote.",
         "Wait, sorry—actually it's a half-acre, not a quarter-acre, and do you guys work on Saturdays?"
       ],
       "mockOperatorTurns": [
