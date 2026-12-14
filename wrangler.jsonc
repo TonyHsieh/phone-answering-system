@@ -1,0 +1,9 @@
+{
+  "$schema": "./node_modules/wrangler/config-schema.json",
+  "name": "delicate-bread-7a6d",
+  "compatibility_date": "2026-12-14",
+  "assets": {
+    "directory": "./static-site"
+  }
+}
+
