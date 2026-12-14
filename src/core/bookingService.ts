@@ -1,6 +1,8 @@
 import { ISchedulingService } from './interfaces.js';
+import { escapeHtml } from '../views/htmlEscape.js';
 
 const ISO_TZ_REGEX = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?(?:Z|[+-]\d{2}:\d{2})$/;
+const A2P_COMPLIANCE_FOOTER = 'Msg & data rates may apply. Reply HELP for help, STOP to opt out.';
 
 export interface CalendarSlot {
   start: string;
@@ -10,6 +12,8 @@ export interface CalendarSlot {
 export interface PresentedSlot extends CalendarSlot {
   display: string;
 }
+
+export type TimeSlot = CalendarSlot & { display?: string };
 
 export interface BookingRequest {
   idempotencyKey: string;
@@ -56,18 +60,85 @@ export function formatSlotForPresentation(slot: CalendarSlot, timeZone = 'Americ
   return `${datePart}: ${timeFmt.format(startDate)} - ${timeFmt.format(endDate)}`;
 }
 
+function formatDateTimeForPresentation(iso: string, timeZone = 'America/Los_Angeles'): string {
+  const date = new Date(iso);
+  if (Number.isNaN(date.getTime())) return iso;
+  return new Intl.DateTimeFormat('en-US', {
+    timeZone,
+    weekday: 'short',
+    month: 'short',
+    day: 'numeric',
+    hour: 'numeric',
+    minute: '2-digit',
+  }).format(date);
+}
+
 export function buildCustomerQuoteSmsWithUrgency(params: {
   customerName: string;
   total: number;
   businessName: string;
   slots: PresentedSlot[];
 }): string {
-  const base = `Hello ${params.customerName}! Your service quote for $${params.total} from ${params.businessName} has been approved.`;
+  const base = `${params.businessName}: Hello ${params.customerName}! Your service quote for $${params.total} has been approved.`;
   if (params.slots.length === 0) {
-    return `${base} We look forward to serving you!`;
+    return `${base} We look forward to serving you!\n${A2P_COMPLIANCE_FOOTER}`;
   }
   const slotLines = params.slots.map((s, i) => `${i + 1}) ${s.display}`).join('\n');
-  return `${base}\nUpcoming openings:\n${slotLines}\nNote: Slots are held on a first-come, first-served basis and fill up quickly as other jobs are booked.`;
+  return `${base}\nUpcoming openings:\n${slotLines}\nNote: Slots are held on a first-come, first-served basis and fill up quickly as other jobs are booked.\n${A2P_COMPLIANCE_FOOTER}`;
+}
+
+export function buildCustomerQuoteEmailHtml(params: {
+  customerName: string;
+  total: number;
+  businessName: string;
+  slots: TimeSlot[];
+  timeZone?: string;
+  supportPhone?: string;
+}): string {
+  const biz = escapeHtml(params.businessName);
+  const name = escapeHtml(params.customerName);
+  const totalText = escapeHtml(`$${params.total.toFixed(2)}`);
+  const slotsHtml = params.slots.length > 0
+    ? `<h3>Upcoming Openings</h3><ol>${params.slots
+        .map((s) => `<li>${escapeHtml(s.display || formatSlotForPresentation(s, params.timeZone))}</li>`)
+        .join('')}</ol><p><em>Note: Slots are held on a first-come, first-served basis and fill up quickly as other jobs are booked.</em></p>`
+    : '<p>Reply or call us to schedule a convenient appointment time.</p>';
+  const contactLine = params.supportPhone
+    ? `<p>Questions or ready to book? Call or text us at ${escapeHtml(params.supportPhone)}.</p>`
+    : '<p>Questions or ready to book? Reply to this email and our team will assist you.</p>';
+  return `<div style="font-family:sans-serif;max-width:600px;margin:0 auto;"><h2>${biz} — Approved Estimate</h2><p>Hello ${name},</p><p>Your service estimate for <strong>${totalText}</strong> has been approved.</p>${slotsHtml}${contactLine}</div>`;
+}
+
+export function buildAppointmentConfirmationSms(params: {
+  customerName: string;
+  serviceSummary: string;
+  start: string;
+  businessName: string;
+  timeZone?: string;
+  supportPhone?: string;
+}): string {
+  const when = formatDateTimeForPresentation(params.start, params.timeZone);
+  const support = params.supportPhone ? ` Call ${params.supportPhone} to reschedule.` : '';
+  return `${params.businessName}: Hello ${params.customerName}! Your appointment for ${params.serviceSummary} is confirmed for ${when}.${support}\n${A2P_COMPLIANCE_FOOTER}`;
+}
+
+export function buildAppointmentConfirmationEmailHtml(params: {
+  customerName: string;
+  serviceSummary: string;
+  start: string;
+  end: string;
+  businessName: string;
+  timeZone?: string;
+  supportPhone?: string;
+}): string {
+  const biz = escapeHtml(params.businessName);
+  const name = escapeHtml(params.customerName);
+  const summary = escapeHtml(params.serviceSummary);
+  const windowText = escapeHtml(formatSlotForPresentation({ start: params.start, end: params.end }, params.timeZone));
+  const reschedule = params.supportPhone
+    ? `<p>Need to reschedule or cancel? Call or text us at ${escapeHtml(params.supportPhone)}.</p>`
+    : '<p>Need to reschedule or cancel? Reply to this email or call our office.</p>';
+  return `<div style="font-family:sans-serif;max-width:600px;margin:0 auto;"><h2>${biz} — Appointment Confirmed</h2><p>Hello ${name},</p><p>Your appointment for <strong>${summary}</strong> is confirmed for <strong>${windowText}</strong>.</p>${reschedule}</div>`;
 }
 
 export class BookingService {

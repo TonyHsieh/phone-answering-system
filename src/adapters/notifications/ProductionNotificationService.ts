@@ -24,7 +24,7 @@ export class ProductionNotificationService implements INotificationService {
     this.twilioFromPhone = normalizeToE164(opts.twilioFromPhone ?? process.env.TWILIO_PHONE_NUMBER ?? '+15551234567');
     this.statusCallbackUrl = opts.statusCallbackUrl;
     this.resendApiKey = opts.resendApiKey ?? process.env.RESEND_API_KEY ?? '';
-    this.fromEmail = opts.fromEmail ?? 'quotes@notifications.local';
+    this.fromEmail = opts.fromEmail ?? process.env.RESEND_FROM_EMAIL ?? 'quotes@notifications.local';
   }
 
   async sendSMS(to: string, message: string): Promise<void> {

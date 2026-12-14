@@ -28,11 +28,13 @@ export const EnvSchema = z.object({
   // Storage & Async
   STORAGE_BUCKET_URL: z.string().optional(),
   RESEND_API_KEY: z.string().optional(),
+  RESEND_FROM_EMAIL: z.string().optional(),
   GOOGLE_CALENDAR_CREDENTIALS: z.string().optional(),
 
   // Portal Auth & Owner Alerting
   ADMIN_PASSWORD: z.string().optional(),
   OWNER_PHONE: z.string().optional(),
+  OWNER_EMAIL: z.string().optional(),
 });
 
 export type EnvConfig = z.infer<typeof EnvSchema>;
