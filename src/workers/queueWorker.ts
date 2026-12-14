@@ -6,7 +6,13 @@ import {
   ISchedulingService,
   IRepository
 } from '../core/interfaces.js';
-import { BookingService, buildCustomerQuoteSmsWithUrgency } from '../core/bookingService.js';
+import {
+  BookingService,
+  buildCustomerQuoteSmsWithUrgency,
+  buildCustomerQuoteEmailHtml,
+  buildAppointmentConfirmationSms,
+  buildAppointmentConfirmationEmailHtml
+} from '../core/bookingService.js';
 import { normalizeToE164 } from '../core/contactValidation.js';
 
 export interface QueueWorkerOptions {
@@ -17,6 +23,7 @@ export interface QueueWorkerOptions {
   repo: IRepository;
   publicDomain?: string;
   ownerPhone?: string;
+  ownerEmail?: string;
 }
 
 export class QueueWorker {
@@ -38,7 +45,7 @@ export class QueueWorker {
         const reviewUrl = `https://${this.publicDomain}/quotes/review?token=${payload.magicToken}`;
         const message = `[Action Required] New quote generated: $${payload.totalQuotedPrice}. Review & approve here: ${reviewUrl}`;
         let ownerPhone = this.opts.ownerPhone || payload.ownerPhone;
-        let ownerEmail = payload.ownerEmail;
+        let ownerEmail = this.opts.ownerEmail || payload.ownerEmail;
         if (!ownerPhone || !ownerEmail) {
           try {
             const tenant = await this.opts.repo.ensureDefaultTenant();
@@ -63,29 +70,43 @@ export class QueueWorker {
 
       case 'dispatch_customer_approved_quote': {
         let recipientPhone = payload.customerPhone;
+        let recipientEmail = payload.customerEmail;
         let customerName = payload.customerName || 'Customer';
-        if (!recipientPhone && payload.customerId) {
+        if ((!recipientPhone || !recipientEmail) && payload.customerId) {
           try {
             const customers = await this.opts.repo.listCustomers(100);
             const found = customers.find(c => c.id === payload.customerId);
             if (found) {
-              recipientPhone = found.phoneNumber;
+              recipientPhone = recipientPhone || found.phoneNumber;
+              recipientEmail = recipientEmail || found.email;
               customerName = found.fullName || customerName;
             }
           } catch {}
         }
-        recipientPhone = recipientPhone || '+15550001111';
+        recipientPhone = normalizeToE164(recipientPhone || '+15550001111');
         let slots = [] as Awaited<ReturnType<BookingService['getUpcomingOpenSlots']>>;
         try {
           slots = await this.bookingService.getUpcomingOpenSlots(2);
         } catch {}
+        const total = Number(payload.total) || 0;
+        const businessName = 'Apex Home & Lawn Care';
         const message = buildCustomerQuoteSmsWithUrgency({
           customerName,
-          total: Number(payload.total) || 0,
-          businessName: 'Apex Home & Lawn Care',
+          total,
+          businessName,
           slots,
         });
         await this.opts.notifications.sendSMS(recipientPhone, message);
+        if (recipientEmail) {
+          const html = buildCustomerQuoteEmailHtml({
+            customerName,
+            total,
+            businessName,
+            slots,
+            supportPhone: this.opts.ownerPhone,
+          });
+          await this.sendEmailSafe(recipientEmail, `${businessName}: Your Approved Service Estimate`, html, true);
+        }
         break;
       }
 
@@ -109,11 +130,53 @@ export class QueueWorker {
         if (!bookingRes.booked) {
           throw new Error(`Calendar booking rejected: ${bookingRes.reason}`);
         }
+        if (!bookingRes.idempotentReplay) {
+          const businessName = 'Apex Home & Lawn Care';
+          const customerName = payload.customerName || 'Customer';
+          const serviceSummary = payload.summary || 'Service Appointment';
+          const start = bookingRes.startUtc || payload.start;
+          const end = bookingRes.endUtc || payload.end;
+          let smsSent = false;
+          if (payload.customerPhone) {
+            const smsBody = buildAppointmentConfirmationSms({
+              customerName,
+              serviceSummary,
+              start,
+              businessName,
+              supportPhone: this.opts.ownerPhone,
+            });
+            await this.opts.notifications.sendSMS(normalizeToE164(payload.customerPhone), smsBody);
+            smsSent = true;
+          }
+          if (payload.customerEmail) {
+            const html = buildAppointmentConfirmationEmailHtml({
+              customerName,
+              serviceSummary,
+              start,
+              end,
+              businessName,
+              supportPhone: this.opts.ownerPhone,
+            });
+            await this.sendEmailSafe(payload.customerEmail, `${businessName}: Appointment Confirmed`, html, smsSent);
+          }
+        }
         break;
       }
 
       default:
         console.warn(`[QueueWorker] Unrecognized task name: ${taskName}`);
+    }
+  }
+
+  private async sendEmailSafe(to: string, subject: string, html: string, suppressError: boolean): Promise<void> {
+    if (!suppressError) {
+      await this.opts.notifications.sendEmail(to, subject, html);
+      return;
+    }
+    try {
+      await this.opts.notifications.sendEmail(to, subject, html);
+    } catch (emailErr: any) {
+      console.warn(`[QueueWorker] Secondary email failed after SMS succeeded: ${emailErr?.message || emailErr}`);
     }
   }
 
