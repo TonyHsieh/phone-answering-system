@@ -12,6 +12,7 @@ import { renderOfficePortalHtml } from './views/officePortal.js';
 import { renderSimulatorHtml } from './views/simulatorView.js';
 import { buildVoiceSystemPrompt, DEFAULT_VOICE_RULES } from './config/voiceRules.js';
 import { renderAdminPortalHtml, SystemStatusData } from './views/adminPortal.js';
+import { renderPrivacyPolicyHtml, renderTermsAndConditionsHtml } from './views/legalPages.js';
 import { QuoteEngine } from './core/quoteEngine.js';
 import { QueueWorker } from './workers/queueWorker.js';
 import { verifyBasicAuth, verifyTwilioSignature } from './core/requestAuth.js';
@@ -86,6 +87,32 @@ export async function buildServer(
       environment: env.NODE_ENV,
       timestamp: new Date().toISOString()
     };
+  });
+
+  // 1b. Public CTIA-Compliant Legal Pages (Privacy Policy & Terms & Conditions)
+  const getLegalPageParams = async () => {
+    const tenant = await container.repo.ensureDefaultTenant().catch(() => ({
+      businessName: 'Apex Home & Lawn Care',
+      twilioPhoneNumber: '+15551234567',
+      ownerPhone: env.OWNER_PHONE || '+15559876543',
+      ownerEmail: 'owner@apexservices.com'
+    }));
+    return {
+      businessName: tenant.businessName,
+      supportEmail: tenant.ownerEmail || 'owner@apexservices.com',
+      supportPhone: tenant.twilioPhoneNumber || tenant.ownerPhone || '+15551234567',
+      publicDomain: env.PUBLIC_DOMAIN || `localhost:${env.PORT}`
+    };
+  };
+
+  fastify.get('/privacy', async (_req, reply) => {
+    const params = await getLegalPageParams();
+    reply.type('text/html').send(renderPrivacyPolicyHtml(params));
+  });
+
+  fastify.get('/terms', async (_req, reply) => {
+    const params = await getLegalPageParams();
+    reply.type('text/html').send(renderTermsAndConditionsHtml(params));
   });
 
   // 2. Twilio Incoming Call Webhook (PSTN Ingress)
