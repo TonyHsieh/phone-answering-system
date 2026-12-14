@@ -14,6 +14,7 @@ import { validatePhoneNumber } from './contactValidation.js';
 import { EstimateIntakeTracker } from './intakeTracker.js';
 import { computeEndpointingDelayMs, formatPhoneNumbersForTTS } from './turnTaking.js';
 import { buildVoiceSystemPrompt, DEFAULT_VOICE_RULES } from '../config/voiceRules.js';
+import { formatServicePricingReference } from '../config/serviceCatalog.js';
 
 export interface VoicePipelineOptions {
   telephony: ITelephonyBridge;
@@ -433,8 +434,12 @@ export class VoicePipelineSession {
 
     // 1. Attempt AI extraction using LLM stream
     try {
+      const pricingReference = formatServicePricingReference();
       const extractionPrompt = `You are an automated office data intake assistant. Extract the customer information and quote line items from this phone call transcript:
 ${transcript}
+
+Use this service catalog and size-of-effort pricing reference when estimating laborHoursEstimate, materialsEstimate, and lineItems:
+${pricingReference}
 
 Return valid JSON adhering to this exact format:
 {

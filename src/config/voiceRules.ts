@@ -5,6 +5,8 @@
  * services offered/excluded, greeting message, pacing, and business guidelines.
  */
 
+import { getServiceDescriptions } from './serviceCatalog.js';
+
 export interface VoiceRulesConfig {
   assistantName: string;
   businessName: string;
@@ -34,16 +36,8 @@ export const DEFAULT_VOICE_RULES: VoiceRulesConfig = {
   maxWordsPerTurn: 20,
   silenceEndpointingMs: 750, // Natural conversational turn gap without cutting in mid-thought
 
-  // 1. Explicit Scope: Services Offered
-  servicesOffered: [
-    'Lawn mowing, edging, and weed trimming',
-    'Lawn aeration and overseeding',
-    'Sod delivery and professional installation',
-    'Sprinkler and irrigation repairs, head replacement, and seasonal tune-ups',
-    'Mulch delivery and garden bed spreading',
-    'Spring and fall yard cleanups and leaf removal',
-    'Bush and hedge trimming'
-  ],
+  // 1. Explicit Scope: Services Offered (single source of truth in serviceCatalog.ts)
+  servicesOffered: getServiceDescriptions(),
 
   // 2. Explicit Scope: Services Outside Scope (Do NOT quote or agree to)
   servicesExcluded: [
