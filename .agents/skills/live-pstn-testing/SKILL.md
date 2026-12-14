@@ -32,13 +32,11 @@ description: >-
 2. Never print `TWILIO_ACCOUNT_SID`, `TWILIO_AUTH_TOKEN`, or raw phone numbers in logs.
 
 ## 3. Verify Live Endpoints & Operator Quality
-1. Probe local and public health + DB connectivity:
-   ```bash
-   curl -s http://127.0.0.1:3000/healthz
-   curl -s https://<tunnel-domain>/healthz
-   curl -s http://127.0.0.1:3000/admin/api/status
-   ```
-   Confirm `"status":"ok"`, `"adapterMode":"live"`, and `"dbConnected":true`.
+1. Run `npm run check` (verifies all cloud APIs + public tunnel `https://<PUBLIC_DOMAIN>/healthz`) and probe live security & legal routes:
+   - `GET /healthz` → `200` (`"status":"ok"`, `"adapterMode":"live"`)
+   - `GET /admin/api/status` and `GET /office` without credentials → `401` when `ADMIN_PASSWORD` is set (any username works with Basic Auth)
+   - `POST /voice/incoming` without a valid `X-Twilio-Signature` → `403`
+   - `GET /privacy` and `GET /terms` without credentials → `200` (must remain public for Twilio A2P 10DLC reviewers)
 2. Run the automated Phone Operator Human-ness Eval:
    ```bash
    npm run eval:operator                  # Scripted 6-persona live run (Claude Haiku)
@@ -53,3 +51,9 @@ description: >-
    ```bash
    pg_ctl -D .devenv/state/postgres stop
    ```
+
+## 5. Common Live Failure Diagnosis
+- **`curl (6) Could not resolve host` / `ENOTFOUND` on `npm run check`:** Ephemeral `*.trycloudflare.com` tunnel expired overnight. Restart `npm run live`, or set `CLOUDFLARED_TUNNEL_TOKEN` + `PUBLIC_DOMAIN=voice.apexservices.cc` for a permanent Named Tunnel.
+- **Twilio `21211` (`Invalid 'To' Phone Number: +1555987XXXX`):** Placeholder `owner_phone` in `tenants`. Set `OWNER_PHONE=+1XXXXXXXXXX` in `.env` and update `tenants.owner_phone` in PostgreSQL.
+- **Twilio `30034` in `notification_delivery_logs`:** Local US 10-digit number is not yet attached to an approved A2P 10DLC Campaign (see `docs/a2p-10dlc-campaign-guide.md`).
+- **Resend `403` (`domain is not verified`):** Set `RESEND_FROM_EMAIL` to a verified sender domain (or `onboarding@resend.dev` for testing). Secondary email failures are isolated in `QueueWorker` so primary SMS alerts never retry.

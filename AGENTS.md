@@ -25,6 +25,8 @@ Every AI coding agent and reviewer MUST read this file before modifying code. Vi
   1. Generate internal COGS + sanitized customer line items validated by `ToolQuoteSchema` (Zod) and persist as `pending_owner_approval` with a 256-bit cryptographic `magicToken` (48h TTL).
   2. Never expose internal labor rates, material markups, or risk multipliers to the caller or customer views.
   3. Dispatch customer SMS only after owner approval (`POST /quotes/review/action`) via the transactional queue.
+- **Service Catalog Single Source of Truth (`src/config/serviceCatalog.ts`):** Define offered services and size-of-effort pricing tiers in `serviceCatalog.ts` (never hardcode duplicate service lists in `voiceRules.ts` or expose internal markup formulas to callers).
+- **Deterministic 6-Field Estimate Intake (`src/core/intakeTracker.ts`):** Never rely solely on LLM prompting to collect estimate details; keep `EstimateIntakeTracker` enforcing all 6 required fields (requested service, street number & name, city & state, zip code, caller name, valid 10-digit phone) and blocking premature farewell hangups until complete.
 
 ### Fence 4: PII, Secret & Scope Guardrails
 - **Zero Plain-Text Secrets/PII in Logs:** Never log raw caller phone numbers, raw transcripts, OAuth credentials, or vendor API keys (`TWILIO_*`, `DEEPGRAM_*`, `CARTESIA_*`, `ANTHROPIC_*`, `GOOGLE_CALENDAR_*`). Never commit `.env` or service account JSON files.
@@ -32,6 +34,7 @@ Every AI coding agent and reviewer MUST read this file before modifying code. Vi
   - Keep input intent interception (unauthorized discounts, out-of-scope trades defined in `src/config/voiceRules.ts`) and in-flight output regex gating before TTS dispatch.
   - Never rely solely on LLM prompting to enforce pricing or trade-scope boundaries.
 - **E.164 Phone Normalization:** Outbound Twilio SMS/calls (`src/adapters/notifications/ProductionNotificationService.ts`) MUST normalize `To` and `From` numbers to strict E.164 (`+1XXXXXXXXXX`).
+- **A2P 10DLC SMS Compliance & Secondary Email Isolation:** All customer-facing SMS templates (`src/core/bookingService.ts`) MUST include the brand name, `Msg & data rates may apply`, and `Reply HELP for help, STOP to opt out.` Keep `/privacy` and `/terms` publicly accessible (outside Basic Auth), and isolate secondary `sendEmail` failures in `QueueWorker` so primary SMS dispatches never retry and duplicate.
 
 ### Fence 5: Turn Latency, Audio Streaming & Telephony Safety
 - **Latency Budget:** Maintain p95 time-to-first-audio (TTFB) `< 1000ms` (target `< 800ms`) using zero-resampling 8kHz μ-law pass-through (Twilio ↔ Deepgram ↔ Cartesia `sonic-3`) and punctuation-delimited token chunking.
