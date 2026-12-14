@@ -47,11 +47,17 @@ export class QueueWorker {
           } catch {}
         }
         await this.opts.notifications.sendSMS(normalizeToE164(ownerPhone || '+15559876543'), message);
-        await this.opts.notifications.sendEmail(
-          ownerEmail || 'owner@apexservices.com',
-          'New Customer Quote Pending Approval',
-          `<p>A new quote is pending your review.</p><p><a href="${reviewUrl}">Click here to review & approve</a></p>`
-        );
+        try {
+          await this.opts.notifications.sendEmail(
+            ownerEmail || 'owner@apexservices.com',
+            'New Customer Quote Pending Approval',
+            `<p>A new quote is pending your review.</p><p><a href="${reviewUrl}">Click here to review & approve</a></p>`
+          );
+        } catch (emailErr: any) {
+          console.warn(
+            `[QueueWorker] Secondary owner email failed after SMS succeeded: ${emailErr?.message || emailErr}`
+          );
+        }
         break;
       }
 
