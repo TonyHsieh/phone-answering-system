@@ -53,7 +53,7 @@ description: >-
    ```
 
 ## 5. Common Live Failure Diagnosis
-- **`curl (6) Could not resolve host` / `ENOTFOUND` on `npm run check`:** Ephemeral `*.trycloudflare.com` tunnel expired overnight. Restart `npm run live`, or set `CLOUDFLARED_TUNNEL_TOKEN` + `PUBLIC_DOMAIN=voice.apexservices.cc` for a permanent Named Tunnel.
+- **`curl (6) Could not resolve host` / `ENOTFOUND` on `npm run check`:** Ephemeral `*.trycloudflare.com` tunnel expired overnight. Restart `npm run live`, or set `CLOUDFLARED_TUNNEL_TOKEN` + `PUBLIC_DOMAIN=voice.apexservice.cc` for a permanent Named Tunnel.
 - **Twilio `21211` (`Invalid 'To' Phone Number: +1555987XXXX`):** Placeholder `owner_phone` in `tenants`. Set `OWNER_PHONE=+1XXXXXXXXXX` in `.env` and update `tenants.owner_phone` in PostgreSQL.
 - **Twilio `30034` in `notification_delivery_logs`:** Local US 10-digit number is not yet attached to an approved A2P 10DLC Campaign (see `docs/a2p-10dlc-campaign-guide.md`).
 - **Resend `403` (`domain is not verified`):** Set `RESEND_FROM_EMAIL` to a verified sender domain (or `onboarding@resend.dev` for testing). Secondary email failures are isolated in `QueueWorker` so primary SMS alerts never retry.
