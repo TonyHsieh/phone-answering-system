@@ -25,11 +25,12 @@ description: >-
 
 ## 2. Launch Tunnel + Gateway (`npm run live`)
 1. Run `npm run live` (`scripts/startLiveTunnel.ts`) as a background daemon:
-   - Starts `cloudflared tunnel --url http://localhost:3000`.
-   - Captures `https://<random>.trycloudflare.com` and updates `PUBLIC_DOMAIN` in `.env`.
-   - Calls the Twilio REST API to set `VoiceUrl` (`POST`) to `https://<domain>/voice/incoming`.
+   - **Auto-starts local PostgreSQL 16** via `pg_ctl` (creating `unix_socket_directories` from `.devenv/state/postgres/postgresql.conf`) if `DATABASE_URL` targets `127.0.0.1:5432` and the port is closed.
+   - **Named Tunnel (default when `CLOUDFLARED_TUNNEL_TOKEN` + custom `PUBLIC_DOMAIN` are set in `.env`):** Launches `cloudflared tunnel run --token <token>` inside WSL2 (stripping `CLOUDFLARED_TUNNEL_TOKEN` from `cloudflared`'s child env so it is never printed in logs). No Windows `cloudflared.exe service install` is needed — running `npm run live` connects the connector and unlocks **Continue** in Cloudflare Zero Trust.
+   - **Quick Tunnel fallback (when `CLOUDFLARED_TUNNEL_TOKEN` is unset):** Launches `cloudflared tunnel --url http://localhost:3000`, captures `https://<random>.trycloudflare.com`, and updates `PUBLIC_DOMAIN` in `.env`.
+   - Calls the Twilio REST API to set `VoiceUrl` (`POST`) to `https://<PUBLIC_DOMAIN>/voice/incoming`.
    - Launches `npm run dev` (`tsx watch`).
-2. Never print `TWILIO_ACCOUNT_SID`, `TWILIO_AUTH_TOKEN`, or raw phone numbers in logs.
+2. Never print `TWILIO_ACCOUNT_SID`, `TWILIO_AUTH_TOKEN`, `CLOUDFLARED_TUNNEL_TOKEN`, or raw phone numbers in logs.
 
 ## 3. Verify Live Endpoints & Operator Quality
 1. Run `npm run check` (verifies all cloud APIs + public tunnel `https://<PUBLIC_DOMAIN>/healthz`) and probe live security & legal routes:
@@ -54,6 +55,7 @@ description: >-
 
 ## 5. Common Live Failure Diagnosis
 - **`curl (6) Could not resolve host` / `ENOTFOUND` on `npm run check`:** Ephemeral `*.trycloudflare.com` tunnel expired overnight. Restart `npm run live`, or set `CLOUDFLARED_TUNNEL_TOKEN` + `PUBLIC_DOMAIN=voice.apexservice.cc` for a permanent Named Tunnel.
+- **`ENOTFOUND` on a brand-new Named Tunnel hostname (e.g., `voice.apexservice.cc`):** If you probed the hostname before saving the Public Hostname route in Cloudflare Zero Trust, DNS negative caching (`NXDOMAIN`) can linger briefly. Verify the proxied `CNAME` (`voice -> <TUNNEL_ID>.cfargotunnel.com`) exists under **Cloudflare → DNS → Records**, then re-run `npm run check`.
 - **Twilio `21211` (`Invalid 'To' Phone Number: +1555987XXXX`):** Placeholder `owner_phone` in `tenants`. Set `OWNER_PHONE=+1XXXXXXXXXX` in `.env` and update `tenants.owner_phone` in PostgreSQL.
 - **Twilio `30034` in `notification_delivery_logs`:** Local US 10-digit number is not yet attached to an approved A2P 10DLC Campaign (see `docs/a2p-10dlc-campaign-guide.md`).
 - **Resend `403` (`domain is not verified`):** Set `RESEND_FROM_EMAIL` to a verified sender domain (or `onboarding@resend.dev` for testing). Secondary email failures are isolated in `QueueWorker` so primary SMS alerts never retry.
