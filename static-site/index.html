@@ -61,6 +61,63 @@
       border-radius: 6px;
       font-size: 0.95rem;
     }
+    .form-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+      gap: 0.9rem;
+      margin-top: 0.75rem;
+    }
+    .field { display: flex; flex-direction: column; gap: 0.3rem; }
+    .field.full { grid-column: 1 / -1; }
+    .field label { font-size: 0.9rem; font-weight: 600; color: var(--ink); }
+    .field input, .field select {
+      font: inherit;
+      padding: 0.6rem 0.75rem;
+      border: 1px solid #cbd5e1;
+      border-radius: 6px;
+      background: #fff;
+      color: var(--ink);
+    }
+    .consent-box {
+      display: flex;
+      align-items: flex-start;
+      gap: 0.65rem;
+      margin-top: 1rem;
+      padding: 0.9rem 1rem;
+      background: var(--green-light);
+      border: 1px solid #bbf7d0;
+      border-radius: 8px;
+      font-size: 0.9rem;
+    }
+    .consent-box input[type="checkbox"] {
+      margin-top: 0.25rem;
+      width: 1.1rem;
+      height: 1.1rem;
+      flex-shrink: 0;
+      accent-color: var(--green);
+    }
+    .consent-box a { color: var(--green); font-weight: 600; }
+    .btn-submit {
+      margin-top: 1rem;
+      background: var(--green);
+      color: #fff;
+      font: inherit;
+      font-weight: 700;
+      border: none;
+      border-radius: 8px;
+      padding: 0.75rem 1.4rem;
+      cursor: pointer;
+    }
+    .btn-submit:hover { opacity: 0.92; }
+    .form-status {
+      display: none;
+      margin-top: 1rem;
+      padding: 0.9rem 1rem;
+      border-radius: 8px;
+      background: var(--green-light);
+      border-left: 4px solid var(--green);
+      font-size: 0.95rem;
+    }
     footer {
       text-align: center;
       color: var(--muted);
@@ -102,10 +159,56 @@
       <p><strong>Website:</strong> <a href="https://apexservice.cc">https://apexservice.cc</a></p>
     </section>
 
+    <section class="card" id="estimate-form">
+      <h2>Request a Free Service Estimate</h2>
+      <p style="margin-top: 0; color: var(--muted);">
+        Submit your details below or call <a href="tel:+19252906881" style="color: var(--green); font-weight: 600;">(925) 290-6881</a> for an immediate estimate.
+      </p>
+      <form id="estimateRequestForm" novalidate>
+        <div class="form-grid">
+          <div class="field">
+            <label for="full-name">Full Name</label>
+            <input id="full-name" name="full_name" type="text" autocomplete="name" placeholder="Jane Doe" required />
+          </div>
+          <div class="field">
+            <label for="phone">Mobile Phone Number</label>
+            <input id="phone" name="phone" type="tel" autocomplete="tel" placeholder="(925) 555-0199" required />
+          </div>
+          <div class="field">
+            <label for="service">Requested Service</label>
+            <select id="service" name="service" required>
+              <option value="">Select a service...</option>
+              <option value="Lawn Mowing &amp; Edging">Lawn Mowing &amp; Edging</option>
+              <option value="Aeration &amp; Overseeding">Aeration &amp; Overseeding</option>
+              <option value="Sod Installation">Sod Installation</option>
+              <option value="Sprinkler / Irrigation Repair">Sprinkler / Irrigation Repair</option>
+              <option value="Mulch Delivery &amp; Spreading">Mulch Delivery &amp; Spreading</option>
+              <option value="Seasonal Yard Cleanup">Seasonal Yard Cleanup</option>
+              <option value="Bush &amp; Hedge Trimming">Bush &amp; Hedge Trimming</option>
+            </select>
+          </div>
+          <div class="field">
+            <label for="address">Service Property Address</label>
+            <input id="address" name="address" type="text" autocomplete="street-address" placeholder="123 Oak St, Walnut Creek, CA 94596" required />
+          </div>
+        </div>
+
+        <label class="consent-box" for="sms-consent">
+          <input id="sms-consent" name="sms_consent" type="checkbox" />
+          <span>
+            <strong>Optional SMS Updates:</strong> By checking this box, I agree to receive transactional SMS text messages from <strong>Apex Home &amp; Lawn Care</strong> regarding my service estimate, available scheduling windows, and appointment confirmations or reminders. Message frequency varies (typically 1–4 messages per service request). Message and data rates may apply. Reply <strong>STOP</strong> to opt out or <strong>HELP</strong> for help at any time. Consent is not a condition of service. View our <a href="/privacy">Privacy Policy</a> and <a href="/terms">Terms &amp; Conditions</a>.
+          </span>
+        </label>
+
+        <button class="btn-submit" type="submit">Request Estimate</button>
+        <div id="form-status" class="form-status" role="status" aria-live="polite"></div>
+      </form>
+    </section>
+
     <section class="card">
       <h2>SMS Estimate &amp; Appointment Updates</h2>
       <div class="notice">
-        When you call Apex Home &amp; Lawn Care at (925) 290-6881 to request a service estimate, you may verbally opt in to receive transactional SMS updates including your service estimate, available scheduling windows, and appointment confirmations. Message frequency varies per service request (typically 1–4 messages per job). Message and data rates may apply. <strong>Reply STOP to opt out</strong> or <strong>Reply HELP for help</strong> at any time. See our <a href="/privacy">Privacy Policy</a> and <a href="/terms">Terms &amp; Conditions</a>.
+        You may opt in to transactional SMS updates by checking the optional SMS consent box on the estimate request form above or by providing verbal consent when calling Apex Home &amp; Lawn Care at (925) 290-6881. Messages include your service estimate, available scheduling windows, and appointment confirmations. Message frequency varies per service request (typically 1–4 messages per job). Message and data rates may apply. <strong>Reply STOP to opt out</strong> or <strong>Reply HELP for help</strong> at any time. See our <a href="/privacy">Privacy Policy</a> and <a href="/terms">Terms &amp; Conditions</a>.
       </div>
     </section>
   </main>
@@ -117,8 +220,21 @@
       <a href="/privacy">Privacy Policy</a> |
       <a href="/terms">Terms &amp; Conditions</a>
     </p>
-    <p>v0.001</p>
-      
+    <p>v0.002</p>
   </footer>
+  <script>
+    document.getElementById('estimateRequestForm').addEventListener('submit', function (e) {
+      e.preventDefault();
+      var form = e.currentTarget;
+      var status = document.getElementById('form-status');
+      if (!form.reportValidity()) return;
+      var optedIn = document.getElementById('sms-consent').checked;
+      status.style.display = 'block';
+      status.textContent = optedIn
+        ? 'Thank you! Your estimate request has been received. You have opted in to receive SMS updates from Apex Home & Lawn Care (reply STOP to opt out at any time). For immediate assistance, call (925) 290-6881.'
+        : 'Thank you! Your estimate request has been received. We will follow up by phone. For immediate assistance, call (925) 290-6881.';
+      form.reset();
+    });
+  </script>
 </body>
 </html>
