@@ -1,6 +1,24 @@
 import { CallAudit, Quote, Customer, Tenant, NotificationDeliveryLog } from '../core/interfaces.js';
 import { escapeHtml } from './htmlEscape.js';
 
+const OFFICE_TIMEZONE = 'America/Los_Angeles';
+
+export function formatOfficeTimestamp(value?: Date | string): string {
+  if (!value) return '&mdash;';
+  const date = value instanceof Date ? value : new Date(value);
+  if (Number.isNaN(date.getTime())) return '&mdash;';
+  const formatted = new Intl.DateTimeFormat('en-US', {
+    timeZone: OFFICE_TIMEZONE,
+    month: 'short',
+    day: 'numeric',
+    year: 'numeric',
+    hour: 'numeric',
+    minute: '2-digit',
+    timeZoneName: 'short',
+  }).format(date);
+  return escapeHtml(formatted);
+}
+
 function renderDeliveryBadge(receipt?: NotificationDeliveryLog): string {
   if (!receipt) return '<span style="color:var(--muted); font-size:0.78rem;">&mdash; Pending</span>';
   if (receipt.status === 'delivered') {
@@ -105,6 +123,7 @@ export function renderOfficePortalHtml(params: {
           <table>
             <thead>
               <tr>
+                <th>Date / Time</th>
                 <th>Call SID</th>
                 <th>Duration</th>
                 <th>Transcript Summary</th>
@@ -114,6 +133,7 @@ export function renderOfficePortalHtml(params: {
             <tbody>
               ${calls.map(c => `
                 <tr>
+                  <td style="white-space:nowrap; color:var(--muted); font-size:0.8rem;">${formatOfficeTimestamp(c.createdAt)}</td>
                   <td><code>${escapeHtml(c.twilioCallSid.slice(0, 14))}...</code></td>
                   <td>${escapeHtml(c.durationSeconds)}s</td>
                   <td><div style="max-height:60px; overflow-y:auto; color:#cbd5e1; font-size:0.82rem;">${escapeHtml(c.rawTranscript || 'No speech recorded')}</div></td>
@@ -134,6 +154,7 @@ export function renderOfficePortalHtml(params: {
           <table>
             <thead>
               <tr>
+                <th>Date / Time</th>
                 <th>Service Scope</th>
                 <th>Internal Est.</th>
                 <th>Quoted Total</th>
@@ -145,6 +166,7 @@ export function renderOfficePortalHtml(params: {
             <tbody>
               ${quotes.map(q => `
                 <tr>
+                  <td style="white-space:nowrap; color:var(--muted); font-size:0.8rem;">${formatOfficeTimestamp(q.createdAt)}</td>
                   <td><strong>${escapeHtml(q.serviceScope)}</strong></td>
                   <td style="color:var(--warning);">$${Number(q.internalCostEstimate).toFixed(2)}</td>
                   <td style="color:var(--primary); font-weight:700;">$${Number(q.totalQuotedPrice).toFixed(2)}</td>
@@ -213,7 +235,10 @@ export function renderOfficePortalHtml(params: {
           <ul style="list-style:none;">
             ${customers.slice(0, 8).map(c => `
               <li style="padding:0.4rem 0; border-bottom:1px solid rgba(255,255,255,0.06); font-size:0.85rem;">
-                <strong>${escapeHtml(c.fullName || 'Valued Customer')}</strong><br>
+                <div style="display:flex; justify-content:space-between; align-items:baseline; gap:0.5rem;">
+                  <strong>${escapeHtml(c.fullName || 'Valued Customer')}</strong>
+                  <span style="color:var(--muted); font-size:0.74rem; white-space:nowrap;">${formatOfficeTimestamp(c.createdAt)}</span>
+                </div>
                 <span style="color:var(--muted); font-size:0.78rem;">${escapeHtml(c.phoneNumber || 'No phone')}</span>
               </li>
             `).join('')}

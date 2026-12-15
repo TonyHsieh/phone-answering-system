@@ -36,6 +36,8 @@ describe('In-Office Operations & Administrator Telemetry Portals', () => {
     expect(res.body).toContain('Office Operations Portal');
     expect(res.body).toContain('CA_TEST_OFFICE');
     expect(res.body).toContain('Manual Query / Job Intake');
+    expect(res.body).toContain('<th>Date / Time</th>');
+    expect(res.body).toMatch(/\b(Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)\s+\d{1,2},\s+\d{4}/);
   });
 
   it('accepts manual in-office query submission on POST /office/queries and generates quote', async () => {

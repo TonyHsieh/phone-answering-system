@@ -384,4 +384,84 @@ describe('VoicePipelineSession', () => {
     expect(session.guardrailViolations.some((v) => v.includes('Premature Farewell Blocked: missing streetAddress, cityState'))).toBe(true);
     expect(telephony.isClosed).toBe(false);
   });
+
+  it('does NOT generate a quote on a quick hangup with only the AI greeting and zero caller speech', async () => {
+    const telephony = new MockTelephonyBridge();
+    const stt = new MockSTTProvider();
+    const tts = new MockTTSProvider();
+    const llm = new MockLLMProvider();
+    const repo = new MockRepository();
+    const queue = new MockQueueService();
+
+    const session = new VoicePipelineSession({
+      telephony,
+      stt,
+      tts,
+      llm,
+      repo,
+      queue,
+      tenant: dummyTenant,
+      greetOnStart: true,
+    });
+
+    await session.initialize();
+    telephony.simulateCallStart('stream_hangup', 'call_hangup');
+    await new Promise((r) => setTimeout(r, 30));
+
+    // Caller hangs up immediately without speaking (AI greeting contains "Lawn Care")
+    await session.handleCallEnd();
+    // Second handleCallEnd (e.g. WebSocket close after Twilio stop) must be idempotent
+    await session.handleCallEnd();
+
+    const quotes = await repo.listQuotes();
+    const calls = await repo.listRecentCalls();
+    expect(quotes).toHaveLength(0);
+    expect(calls).toHaveLength(1);
+  });
+
+  it('aborts quote persistence when LLM extractor returns isQuoteRequest: false and deduplicates repeated handleCallEnd', async () => {
+    const telephony = new MockTelephonyBridge();
+    const stt = new MockSTTProvider();
+    const tts = new MockTTSProvider();
+    const repo = new MockRepository();
+    const queue = new MockQueueService();
+
+    const nonQuoteLlm = {
+      async *generateStream(params: { systemPrompt?: string }) {
+        if (params.systemPrompt?.includes('Output only valid JSON')) {
+          yield JSON.stringify({ isQuoteRequest: false });
+          return;
+        }
+        yield 'Sorry, you have the wrong number!';
+      },
+      async executeStructuredTool() {
+        throw new Error('Not used');
+      },
+    };
+
+    const session = new VoicePipelineSession({
+      telephony,
+      stt,
+      tts,
+      llm: nonQuoteLlm as any,
+      repo,
+      queue,
+      tenant: dummyTenant,
+      endpointingTimeoutMs: 10,
+      greetOnStart: false,
+    });
+
+    await session.initialize();
+    telephony.simulateCallStart('stream_nonquote', 'call_nonquote');
+    await stt.simulateUtterance(['Oh sorry, I meant to call a different lawn company, wrong number.']);
+    await new Promise((r) => setTimeout(r, 50));
+
+    await session.handleCallEnd();
+    await session.handleCallEnd();
+
+    const quotes = await repo.listQuotes();
+    const calls = await repo.listRecentCalls();
+    expect(quotes).toHaveLength(0);
+    expect(calls).toHaveLength(1);
+  });
 });

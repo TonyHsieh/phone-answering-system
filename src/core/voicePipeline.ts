@@ -51,6 +51,7 @@ export class VoicePipelineSession {
   private aiSpeechStartTime = 0;
   private farewellAudioBytes = 0;
   private farewellAudioStartTime = 0;
+  private hasEnded = false;
 
   private readonly FAREWELL_REGEX = /(have a (great|wonderful|good|nice|fantastic)( rest of your)? day|have a good one|goodbye|bye for now|talk to you soon|take care|we'll be in touch (soon|shortly))/i;
 
@@ -369,6 +370,9 @@ export class VoicePipelineSession {
   }
 
   async handleCallEnd(): Promise<void> {
+    if (this.hasEnded) return;
+    this.hasEnded = true;
+
     if (this.endpointingTimer) {
       clearTimeout(this.endpointingTimer);
       this.endpointingTimer = null;
@@ -417,9 +421,14 @@ export class VoicePipelineSession {
     const transcript = this.fullConversationTranscript.join('\n');
     if (!transcript || transcript.length < 40) return;
 
-    // Check if the conversation was about services/quote
-    const quoteKeywords = /mow|aerat|sod|hedg|bush|sprinkler|irrigat|mulch|cleanup|lawn|quote|estimate/i;
-    if (!quoteKeywords.test(transcript)) return;
+    // Require at least one actual caller utterance (ignore immediate hangups where only the AI greeting played)
+    const firstCallerIdx = this.fullConversationTranscript.findIndex((line) => /^Caller:/i.test(line.trim()));
+    if (firstCallerIdx === -1) return;
+
+    // Check conversation turns from the first caller utterance onward (never match "Lawn" in the opening greeting)
+    const substantiveTranscript = this.fullConversationTranscript.slice(firstCallerIdx).join('\n');
+    const quoteKeywords = /mow|aerat|sod|hedg|bush|sprinkler|irrigat|mulch|cleanup|lawn|yard|tree|quote|estimate/i;
+    if (!quoteKeywords.test(substantiveTranscript)) return;
 
     let customerName = 'Phone Customer';
     let customerPhone = this.opts.callerPhone || '+15551234567';
@@ -469,6 +478,9 @@ Return valid JSON adhering to this exact format:
       const match = jsonAccum.match(/\{[\s\S]*\}/);
       if (match) {
         const parsed = JSON.parse(match[0]);
+        if (parsed.isQuoteRequest === false) {
+          return;
+        }
         if (parsed.isQuoteRequest !== false) {
           if (parsed.customerName && parsed.customerName !== 'Customer full name') {
             customerName = parsed.customerName;
