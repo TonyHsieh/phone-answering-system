@@ -1,10 +1,68 @@
 import fs from 'node:fs';
+import net from 'node:net';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { spawn, type ChildProcess } from 'node:child_process';
+import { spawn, spawnSync, type ChildProcess } from 'node:child_process';
 import { loadEnv } from '../src/config/env.js';
 
 const TUNNEL_URL_REGEX = /https:\/\/([a-z0-9-]+\.trycloudflare\.com)/i;
+
+export function buildCloudflaredEnv(baseEnv: NodeJS.ProcessEnv): NodeJS.ProcessEnv {
+  const sanitized = { ...baseEnv };
+  delete sanitized.CLOUDFLARED_TUNNEL_TOKEN;
+  return sanitized;
+}
+
+export function isLocalPostgresUrl(databaseUrl?: string): boolean {
+  if (!databaseUrl) return false;
+  try {
+    const parsed = new URL(databaseUrl);
+    const port = parsed.port || '5432';
+    return (parsed.hostname === '127.0.0.1' || parsed.hostname === 'localhost') && port === '5432';
+  } catch {
+    return false;
+  }
+}
+
+function isTcpPortOpen(host: string, port: number, timeoutMs = 300): Promise<boolean> {
+  return new Promise((resolve) => {
+    const socket = net.createConnection({ host, port });
+    const done = (open: boolean) => {
+      socket.destroy();
+      resolve(open);
+    };
+    socket.setTimeout(timeoutMs, () => done(false));
+    socket.once('connect', () => done(true));
+    socket.once('error', () => done(false));
+  });
+}
+
+async function ensureLocalPostgres(databaseUrl?: string): Promise<void> {
+  if (!isLocalPostgresUrl(databaseUrl)) return;
+  const pgDataDir = path.resolve('.devenv/state/postgres');
+  if (!fs.existsSync(pgDataDir)) return;
+  if (await isTcpPortOpen('127.0.0.1', 5432)) return;
+
+  process.stdout.write('[Live] Local PostgreSQL (127.0.0.1:5432) is stopped; starting via pg_ctl...\n');
+  const confPath = path.join(pgDataDir, 'postgresql.conf');
+  if (fs.existsSync(confPath)) {
+    const match = fs.readFileSync(confPath, 'utf8').match(/unix_socket_directories\s*=\s*'([^']+)'/);
+    if (match?.[1]) {
+      fs.mkdirSync(match[1], { recursive: true });
+    }
+  }
+  fs.rmSync(path.join(pgDataDir, 'postmaster.pid'), { force: true });
+
+  const logPath = path.join(pgDataDir, 'postgres.log');
+  const res = spawnSync('pg_ctl', ['-D', pgDataDir, '-l', logPath, 'start'], { encoding: 'utf8' });
+  if (res.status === 0) {
+    process.stdout.write('[Live] PostgreSQL 16 started on 127.0.0.1:5432.\n');
+  } else {
+    process.stderr.write(
+      `[Live] Warning: Could not auto-start PostgreSQL (${res.error?.message ?? (res.stderr || res.stdout).trim()}). Continuing with memory fallback.\n`
+    );
+  }
+}
 
 export function resolveTunnelMode(
   env: { CLOUDFLARED_TUNNEL_TOKEN?: string; PUBLIC_DOMAIN?: string },
@@ -133,6 +191,8 @@ async function main() {
       });
     });
 
+  await ensureLocalPostgres(env.DATABASE_URL);
+
   const tunnelConfig = resolveTunnelMode(env, port);
   let tunnel: ChildProcess;
   let domain: string;
@@ -140,7 +200,10 @@ async function main() {
   if (tunnelConfig.mode === 'named') {
     domain = tunnelConfig.domain;
     process.stdout.write(`[Live] Starting Named Cloudflare Tunnel -> https://${domain} (http://localhost:${port})...\n`);
-    tunnel = spawn('cloudflared', tunnelConfig.args, { stdio: 'inherit' });
+    tunnel = spawn('cloudflared', tunnelConfig.args, {
+      stdio: 'inherit',
+      env: buildCloudflaredEnv(process.env),
+    });
     tunnel.on('error', (err) => {
       process.stderr.write(`[Live] Named tunnel error: ${err.message}\n`);
     });
