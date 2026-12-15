@@ -16,7 +16,13 @@ Use this guide when registering **Apex Home & Lawn Care** (or your registered bu
 - **Do NOT select `Marketing`** — verbal phone opt-in is not eligible for marketing campaigns.
 
 ### Campaign Description (`description`)
-> Messages are sent by `{Brand Name}` to homeowners and property owners who call our service line and verbally opt in to receive transactional SMS updates. Messages include service estimate links, approved quote totals, available appointment scheduling windows, and appointment confirmations or reminders.
+- **For Standard Brand (`CUSTOMER_CARE` / `LOW_VOLUME_MIXED`):**
+  > Messages are sent by `{Brand Name}` to homeowners and property owners who opt in via the estimate request form on `https://{Website URL}` or when calling our service line. Messages include service estimate details, approved quote totals, available appointment scheduling windows, and appointment confirmations or reminders.
+- **For Sole Proprietor Brand (`SOLE_PROPRIETOR`, no EIN):**
+  > [!IMPORTANT]
+  > Twilio's AI pre-check rejects multi-person/corporate wording (*"our service line"*, *"our voice coordinator"*, *"multiple homeowners"*) on `SOLE_PROPRIETOR` campaigns. Use first-person, single-owner phrasing and omit internal team alert Sample #4:
+  >
+  > I am an individual sole proprietor operating `{Brand Name}`. I send low-volume, 1-on-1 text messages directly to individual clients who request a lawn or yard care estimate from me via `https://{Website URL}` or by calling `{Support Phone}`. Messages share their personal service estimate, available appointment times, and appointment confirmations or reminders.
 
 ### Campaign Content Checkboxes
 - **Messages will include embedded links (`has_embedded_links`):** Check **Yes** (for quote review / scheduling links using your own brand domain — never URL shorteners like bit.ly).
@@ -28,17 +34,21 @@ Use this guide when registering **Apex Home & Lawn Care** (or your registered bu
 
 ## 2. Message Flow & Opt-In Proof (`message_flow`)
 
-### Method: Verbal Consent (Inbound Service Call)
-**Describe the steps users take to sign up:**
-> Customers call `{Brand Name}` at `{Support Phone}` to request a lawn care or landscaping service estimate. After collecting their requested service, property address, name, and mobile number, our voice coordinator asks for explicit verbal consent to send transactional estimate and scheduling SMS messages using the script below. The customer explicitly confirms "yes" before any SMS is dispatched. Calls are logged for compliance verification, and an immediate enrollment confirmation SMS is sent containing brand identification, frequency disclosure, and HELP/STOP instructions.
->
-> **Verbal Consent Script:**
-> "May `{Brand Name}` send you text messages with your service estimate and appointment scheduling updates? Message frequency varies per service request, typically 1 to 4 messages per job. Message and data rates may apply. You can reply HELP for help or STOP to opt out at any time. Our Terms and Privacy Policy are available at `{Website URL}/terms` and `{Website URL}/privacy`. Do you agree to receive these texts—yes or no?"
+> [!IMPORTANT]
+> Twilio's updated UI enforces a **1,000-character max** on *"Describe the steps users take to sign up"* and splits public URLs into a separate field. **Never mention verbal opt-in in passing without including who asks, when, and the exact script inside the same 1,000-char field.**
 
-**Public URLs for Opt-In Proof:**
+### Recommended Method: Online Form (Unchecked Optional Checkbox) + Verbal Call Script
+**1. Sign-Up Type Dropdown:** Select **Online form / Website**.
+
+**2. Describe the steps users take to sign up** *(strictly `< 1,000` chars; adjust to first-person `"I am a sole proprietor..."` if using a `SOLE_PROPRIETOR` brand)*:
+> 1. Online Form (Primary): Clients visit `https://{Website URL}`, enter their contact and lawn service details, and check the optional, unchecked SMS consent box above "Request Estimate." The disclosure lists `{Brand Name}`, 1-on-1 estimate/scheduling texts, frequency (1-4 msgs/job), msg & data rates may apply, STOP/HELP, optional consent, and links to Privacy Policy and Terms.
+> 2. Phone Call: After collecting estimate details on `{Support Phone}`, we/I ask using this exact script before sending any text: "May `{Brand Name}` text you your service estimate and appointment updates? Msg frequency varies (1-4 msgs/job). Msg & data rates may apply. Reply HELP for help or STOP to opt out. Terms and Privacy Policy are at `{Website URL}/terms` and `{Website URL}/privacy`. Do you agree—yes or no?" SMS is only sent after an explicit "yes."
+
+**3. Public URLs for Opt-In Proof** *(use clean URLs without `#` anchor fragments)*:
+- Sign-up Form: `https://{Website URL}`
 - Terms & Conditions: `https://{Website URL}/terms`
 - Privacy Policy: `https://{Website URL}/privacy`
-- *(Tip: Both URLs must be publicly accessible without Basic Auth login so Twilio's automated compliance scanner and human reviewers can load them.)*
+- *(Tip: All URLs must be publicly accessible without Basic Auth login.)*
 
 ---
 
@@ -108,4 +118,5 @@ Must include:
 - [ ] Zero real consumer names, addresses, or personal phone numbers in any registration field.
 - [ ] Embedded links use your own registered brand domain (no third-party shorteners or redirects).
 - [ ] `/privacy` and `/terms` return HTTP `200` publicly (not blocked by Basic Auth).
+- [ ] **Cloudflare Bot Fight Mode / AI Crawl Control:** Temporarily turned **OFF** under **Cloudflare Dashboard → Security → Bots** during A2P vetting (otherwise Cloudflare blocks Twilio's AWS/GCP compliance crawler even when `curl` from a residential IP returns `200`).
 - [ ] Phone number (`+19252906881`) is attached to the Messaging Service linked to this Campaign once approved.
