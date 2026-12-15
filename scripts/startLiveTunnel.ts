@@ -6,6 +6,25 @@ import { loadEnv } from '../src/config/env.js';
 
 const TUNNEL_URL_REGEX = /https:\/\/([a-z0-9-]+\.trycloudflare\.com)/i;
 
+export function resolveTunnelMode(
+  env: { CLOUDFLARED_TUNNEL_TOKEN?: string; PUBLIC_DOMAIN?: string },
+  port: number
+):
+  | { mode: 'named'; token: string; domain: string; args: string[] }
+  | { mode: 'quick'; args: string[] } {
+  const token = env.CLOUDFLARED_TUNNEL_TOKEN?.trim();
+  const domain = env.PUBLIC_DOMAIN?.trim();
+  if (token) {
+    if (!domain || domain.startsWith('localhost') || domain.endsWith('.trycloudflare.com')) {
+      throw new Error(
+        'CLOUDFLARED_TUNNEL_TOKEN is set, but PUBLIC_DOMAIN must be set to your custom hostname (e.g., voice.apexservice.cc).'
+      );
+    }
+    return { mode: 'named', token, domain, args: ['tunnel', 'run', '--token', token] };
+  }
+  return { mode: 'quick', args: ['tunnel', '--url', `http://localhost:${port}`] };
+}
+
 export function extractTryCloudflareDomain(chunk: string): string | null {
   const match = chunk.match(TUNNEL_URL_REGEX);
   return match ? match[1] : null;
@@ -114,23 +133,38 @@ async function main() {
       });
     });
 
-  process.stdout.write(`[Live] Starting Cloudflare Quick Tunnel -> http://localhost:${port}...\n`);
-  let result: { tunnel: ChildProcess; domain: string };
-  try {
-    result = await startTunnelAttempt();
-  } catch (firstErr: any) {
-    process.stderr.write(`[Live] Initial tunnel attempt failed (${firstErr?.message?.split('\n')[0]}). Retrying once...\n`);
-    result = await startTunnelAttempt();
-  }
-  const { tunnel, domain } = result;
-  children.push(tunnel);
+  const tunnelConfig = resolveTunnelMode(env, port);
+  let tunnel: ChildProcess;
+  let domain: string;
 
-  process.stdout.write(`[Live] Tunnel ready: https://${domain}\n`);
+  if (tunnelConfig.mode === 'named') {
+    domain = tunnelConfig.domain;
+    process.stdout.write(`[Live] Starting Named Cloudflare Tunnel -> https://${domain} (http://localhost:${port})...\n`);
+    tunnel = spawn('cloudflared', tunnelConfig.args, { stdio: 'inherit' });
+    tunnel.on('error', (err) => {
+      process.stderr.write(`[Live] Named tunnel error: ${err.message}\n`);
+    });
+    children.push(tunnel);
+  } else {
+    process.stdout.write(`[Live] Starting Cloudflare Quick Tunnel -> http://localhost:${port}...\n`);
+    let result: { tunnel: ChildProcess; domain: string };
+    try {
+      result = await startTunnelAttempt();
+    } catch (firstErr: any) {
+      process.stderr.write(`[Live] Initial tunnel attempt failed (${firstErr?.message?.split('\n')[0]}). Retrying once...\n`);
+      result = await startTunnelAttempt();
+    }
+    tunnel = result.tunnel;
+    domain = result.domain;
+    children.push(tunnel);
 
-  if (fs.existsSync(envPath)) {
-    const updated = upsertEnvKey(fs.readFileSync(envPath, 'utf8'), 'PUBLIC_DOMAIN', domain);
-    fs.writeFileSync(envPath, updated, 'utf8');
-    process.stdout.write(`[Live] Updated .env PUBLIC_DOMAIN=${domain}\n`);
+    process.stdout.write(`[Live] Tunnel ready: https://${domain}\n`);
+
+    if (fs.existsSync(envPath)) {
+      const updated = upsertEnvKey(fs.readFileSync(envPath, 'utf8'), 'PUBLIC_DOMAIN', domain);
+      fs.writeFileSync(envPath, updated, 'utf8');
+      process.stdout.write(`[Live] Updated .env PUBLIC_DOMAIN=${domain}\n`);
+    }
   }
 
   if (env.TWILIO_ACCOUNT_SID && env.TWILIO_AUTH_TOKEN && env.TWILIO_PHONE_NUMBER) {

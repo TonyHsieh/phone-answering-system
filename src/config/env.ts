@@ -35,6 +35,9 @@ export const EnvSchema = z.object({
   ADMIN_PASSWORD: z.string().optional(),
   OWNER_PHONE: z.string().optional(),
   OWNER_EMAIL: z.string().optional(),
+
+  // Permanent Named Cloudflare Tunnel (optional; falls back to Quick Tunnel when unset)
+  CLOUDFLARED_TUNNEL_TOKEN: z.string().optional(),
 });
 
 export type EnvConfig = z.infer<typeof EnvSchema>;
